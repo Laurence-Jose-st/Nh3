@@ -1,7 +1,18 @@
-import { useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { GuestRoute, RequireAuth } from './auth/RouteGuards';
+import Login from './pages/Login';
+import SignUp from './pages/SignUp';
+import ChangePassword from './pages/ChangePassword';
+import Dashboard from './pages/Dashboard';
 
-function App() {
-  return <h1 className="text-3xl font-bold text-teal-700 p-6">Tailwind works</h1>
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+      <Route path="/signup" element={<GuestRoute><SignUp /></GuestRoute>} />
+      <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
+      <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
 }
-
-export default App

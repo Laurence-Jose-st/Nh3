@@ -1,0 +1,93 @@
+// API helper. The access token lives only in this module's memory (never localStorage).
+// The refresh token is an HttpOnly cookie that the browser sends automatically.
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+let accessToken = null;
+let refreshPromise = null; // shared so only one refresh runs at a time
+const expiredListeners = new Set();
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function setAccessToken(token) {
+  accessToken = token;
+}
+
+// Called when a session cannot be renewed, so the app can send the user to the login page.
+export function onSessionExpired(callback) {
+  expiredListeners.add(callback);
+  return () => expiredListeners.delete(callback);
+}
+
+async function readJson(res) {
+  const text = await res.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+// Asks the backend for a new access token using the refresh cookie.
+// If several calls happen at once they all share one request, because the backend
+// rotates the refresh token and a second parallel call would log the user out.
+export function refreshSession() {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const res = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-Requested-With': 'fetch' },
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        accessToken = null;
+        throw new ApiError((data && data.error) || 'Session expired', res.status);
+      }
+      accessToken = data.accessToken;
+      return data;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+// Use auth: false for calls that do not need a token (login, signup, logout).
+export async function api(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+  const send = () =>
+    fetch(`${API_URL}${path}`, {
+      method,
+      credentials: 'include',
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(auth && accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...headers,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+
+  let res = await send();
+
+  // Token missing or expired: renew it once and retry
+  if (res.status === 401 && auth) {
+    try {
+      await refreshSession();
+    } catch {
+      expiredListeners.forEach((callback) => callback());
+      throw new ApiError('Your session expired. Please log in again.', 401);
+    }
+    res = await send();
+  }
+
+  const data = await readJson(res);
+  if (!res.ok) {
+    throw new ApiError((data && data.error) || 'Something went wrong', res.status);
+  }
+  return data;
+}
