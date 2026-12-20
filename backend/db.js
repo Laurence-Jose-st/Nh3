@@ -1,0 +1,140 @@
+require('dotenv').config();
+const { Pool } = require('pg');
+
+if (!process.env.DATABASE_URL) {
+  console.error('Missing DATABASE_URL in backend/.env');
+  process.exit(1);
+}
+
+// Supabase requires SSL. If you ever get an SSL/certificate error, tell your team
+// before changing this setting.
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  max: 5,
+});
+
+pool.on('error', (err) => console.error('Database pool error:', err.message));
+
+// Devices already confirmed to exist, so we don't query for every message.
+const knownDevices = new Set();
+
+async function testConnection() {
+  const { rows } = await pool.query('select now() as now');
+  return rows[0].now;
+}
+
+async function deviceExists(deviceCode) {
+  if (knownDevices.has(deviceCode)) return true;
+  const { rowCount } = await pool.query(
+    'select 1 from devices where device_code = $1',
+    [deviceCode]
+  );
+  if (rowCount > 0) {
+    knownDevices.add(deviceCode);
+    return true;
+  }
+  return false;
+}
+
+// Saves one row per numeric sensor value. Returns how many rows were saved.
+async function saveReading(deviceCode, reading) {
+  const sensors = [];
+  const values = [];
+  for (const [key, value] of Object.entries(reading)) {
+    if (key === 'timestamp' || key === 'receivedAt') continue;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      sensors.push(key);
+      values.push(value);
+    }
+  }
+  if (sensors.length === 0) return 0;
+
+  // Use the device's timestamp if it is valid, otherwise the current time.
+  let recordedAt = new Date(reading.timestamp);
+  if (Number.isNaN(recordedAt.getTime())) recordedAt = new Date();
+
+  await pool.query(
+    `insert into readings (device_code, sensor_type, value, recorded_at)
+     select $1::text, t.sensor, t.val, $4::timestamptz
+     from unnest($2::text[], $3::numeric[]) as t(sensor, val)`,
+    [deviceCode, sensors, values, recordedAt.toISOString()]
+  );
+  return sensors.length;
+}
+
+async function listDevices() {
+  const { rows } = await pool.query(
+    'select device_code, name, location from devices order by device_code'
+  );
+  return rows;
+}
+
+// Newest value of each sensor for one device.
+async function getLatest(deviceCode) {
+  const { rows } = await pool.query(
+    `select distinct on (sensor_type) sensor_type, value, recorded_at
+     from readings
+     where device_code = $1
+     order by sensor_type, recorded_at desc`,
+    [deviceCode]
+  );
+  const latest = {};
+  for (const row of rows) {
+    latest[row.sensor_type] = {
+      value: Number(row.value),
+      recordedAt: row.recorded_at,
+    };
+  }
+  return latest;
+}
+
+// Past readings, optionally filtered by sensor and date range.
+async function getHistory(deviceCode, { sensor, from, to, limit } = {}) {
+  const conditions = ['device_code = $1'];
+  const params = [deviceCode];
+
+  if (sensor) {
+    params.push(sensor);
+    conditions.push(`sensor_type = $${params.length}`);
+  }
+  if (from) {
+    params.push(from);
+    conditions.push(`recorded_at >= $${params.length}::timestamptz`);
+  }
+  if (to) {
+    params.push(to);
+    conditions.push(`recorded_at <= $${params.length}::timestamptz`);
+  }
+
+  const max = Math.min(Math.max(Number(limit) || 500, 1), 5000);
+  params.push(max);
+
+  const { rows } = await pool.query(
+    `select sensor_type, value, recorded_at
+     from readings
+     where ${conditions.join(' and ')}
+     order by recorded_at desc
+     limit $${params.length}`,
+    params
+  );
+  return rows.map((r) => ({
+    sensor: r.sensor_type,
+    value: Number(r.value),
+    recordedAt: r.recorded_at,
+  }));
+}
+
+async function close() {
+  await pool.end();
+}
+
+module.exports = {
+  testConnection,
+  deviceExists,
+  saveReading,
+  listDevices,
+  getLatest,
+  getHistory,
+  close,
+};
