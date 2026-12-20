@@ -22,6 +22,7 @@ A web dashboard that shows live and historical sensor readings from an IoT devic
 - Frontend: React + Vite + Tailwind CSS (use `@import "tailwindcss";` in `src/index.css` and the `@tailwindcss/vite` plugin)
 - Charts: Recharts. Live updates: Socket.IO (planned, not built yet)
 - The browser never connects to the MQTT broker or the database. It only calls the backend API.
+- Frontend is mobile-first: write the phone layout as the base styles, add larger screens with sm:/md:/lg:, keep tap targets at least 44px tall, use min-h-dvh instead of min-h-screen, and make wide tables scroll inside their own container.
 
 ## MQTT contract
 
