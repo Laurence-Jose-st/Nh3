@@ -3,10 +3,12 @@ const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const mqtt = require('mqtt');
+const cookieParser = require('cookie-parser');
 const db = require('./db');
+const auth = require('./auth');
 
 // ---------- Check required settings ----------
-const required = ['MQTT_URL', 'MQTT_USERNAME', 'MQTT_PASSWORD', 'DATABASE_URL'];
+const required = ['MQTT_URL', 'MQTT_USERNAME', 'MQTT_PASSWORD', 'DATABASE_URL', 'JWT_SECRET'];
 const missing = required.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.error('Missing values in backend/.env:', missing.join(', '));
@@ -15,8 +17,19 @@ if (missing.length > 0) {
 
 // ---------- Express server ----------
 const app = express();
-app.use(cors());
+// Behind a host like Render, trust the proxy so rate limiting sees the real client address.
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+// Only your website may call the API with cookies. FRONTEND_ORIGIN can list several, separated by commas.
+const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim());
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
+
+app.use('/api/auth', auth.router);
+app.use('/api/admin', auth.adminRouter);
 
 // Device status (online/offline) is kept in memory for now.
 const deviceStatus = {}; // deviceCode -> { status, updatedAt }

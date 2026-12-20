@@ -19,6 +19,11 @@ pool.on('error', (err) => console.error('Database pool error:', err.message));
 // Devices already confirmed to exist, so we don't query for every message.
 const knownDevices = new Set();
 
+// Generic helper used by auth.js and the seed script. Always pass values as parameters.
+function query(text, params) {
+  return pool.query(text, params);
+}
+
 async function testConnection() {
   const { rows } = await pool.query('select now() as now');
   return rows[0].now;
@@ -130,6 +135,7 @@ async function close() {
 }
 
 module.exports = {
+  query,
   testConnection,
   deviceExists,
   saveReading,
