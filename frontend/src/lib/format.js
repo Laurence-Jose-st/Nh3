@@ -1,7 +1,7 @@
 // "5 minutes ago", for last seen times
-export function timeAgo(value) {
+export function timeAgo(value, now = Date.now()) {
   if (!value) return 'No data yet';
-  const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
+  const seconds = Math.max(0, Math.round((now - new Date(value).getTime()) / 1000));
   if (seconds < 10) return 'just now';
   if (seconds < 60) return `${seconds} seconds ago`;
   const minutes = Math.round(seconds / 60);
