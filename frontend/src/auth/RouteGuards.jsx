@@ -23,15 +23,22 @@ export function RequireAuth({ children }) {
   return children;
 }
 
-// Login and sign up pages: logged-in users are sent on to the app
-export function GuestRoute({ children }) {
+// Admin-only pages. This only hides the page; the backend enforces the role on every admin route.
+export function RequireAdmin({ children }) {
+  const { user } = useAuth();
+  if (!user || user.role !== 'admin') return <Navigate to="/dashboard" replace />;
+  return children;
+}
+
+// Login and sign up pages: logged-in users are sent on to the app.
+// redirectTo is where they go when they did not arrive from another page.
+export function GuestRoute({ children, redirectTo = '/dashboard' }) {
   const { user, status } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') return <LoadingScreen />;
   if (user) {
-    // Later this will point new users to the Add Device page
-    const target = (location.state && location.state.from && location.state.from.pathname) || '/dashboard';
+    const target = (location.state && location.state.from && location.state.from.pathname) || redirectTo;
     return <Navigate to={target} replace />;
   }
   return children;
