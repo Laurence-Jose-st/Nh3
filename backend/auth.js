@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
 
 if (!process.env.JWT_SECRET) {
@@ -14,6 +14,11 @@ const ACCESS_TTL = process.env.ACCESS_TOKEN_TTL || '15m'; // short-lived, kept i
 const REFRESH_DAYS = Number(process.env.REFRESH_TOKEN_DAYS) || 7; // long-lived, HttpOnly cookie
 const BCRYPT_ROUNDS = 12;
 const COOKIE_NAME = 'refresh_token';
+// Tokens are signed with one fixed algorithm and tied to this app, so a token made for
+// something else (or signed a different way) is rejected.
+const JWT_ALGORITHM = 'HS256';
+const JWT_ISSUER = process.env.JWT_ISSUER || 'iot-sensor-dashboard';
+const JWT_AUDIENCE = process.env.JWT_AUDIENCE || 'iot-sensor-dashboard-web';
 
 const isProd = process.env.NODE_ENV === 'production';
 // 'lax' works when the website and API share a site (for example app.example.com and api.example.com).
@@ -56,7 +61,13 @@ function signAccessToken(user) {
   return jwt.sign(
     { role: user.role, username: user.username },
     process.env.JWT_SECRET,
-    { subject: String(user.id), expiresIn: ACCESS_TTL }
+    {
+      subject: String(user.id),
+      expiresIn: ACCESS_TTL,
+      algorithm: JWT_ALGORITHM,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    }
   );
 }
 
@@ -91,7 +102,11 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Not logged in' });
   }
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const payload = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: [JWT_ALGORITHM],
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+    });
     req.user = { id: payload.sub, role: payload.role, username: payload.username };
     next();
   } catch {

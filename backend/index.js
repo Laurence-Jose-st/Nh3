@@ -2,10 +2,12 @@ require('dotenv').config();
 const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
-const mqtt = require('mqtt');
+const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const mqtt = require('mqtt');
 const db = require('./db');
 const auth = require('./auth');
+const devices = require('./devices');
 
 // ---------- Check required settings ----------
 const required = ['MQTT_URL', 'MQTT_USERNAME', 'MQTT_PASSWORD', 'DATABASE_URL', 'JWT_SECRET'];
@@ -17,8 +19,12 @@ if (missing.length > 0) {
 
 // ---------- Express server ----------
 const app = express();
+
 // Behind a host like Render, trust the proxy so rate limiting sees the real client address.
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+// Security headers (including Strict-Transport-Security, which browsers apply over HTTPS only).
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
 // Only your website may call the API with cookies. FRONTEND_ORIGIN can list several, separated by commas.
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
@@ -28,61 +34,14 @@ app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
-app.use('/api/auth', auth.router);
-app.use('/api/admin', auth.adminRouter);
-
-// Device status (online/offline) is kept in memory for now.
-const deviceStatus = {}; // deviceCode -> { status, updatedAt }
-
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', mqttConnected: client.connected });
 });
 
-app.get('/api/devices', async (req, res) => {
-  try {
-    const devices = await db.listDevices();
-    res.json(
-      devices.map((d) => ({
-        deviceCode: d.device_code,
-        name: d.name,
-        location: d.location,
-        status: deviceStatus[d.device_code] || null,
-      }))
-    );
-  } catch (err) {
-    console.error('GET /api/devices failed:', err.message);
-    res.status(500).json({ error: 'Could not load devices' });
-  }
-});
-
-app.get('/api/devices/:code/latest', async (req, res) => {
-  try {
-    const latest = await db.getLatest(req.params.code);
-    if (Object.keys(latest).length === 0) {
-      return res.status(404).json({ error: 'No readings for this device yet' });
-    }
-    res.json({
-      deviceCode: req.params.code,
-      status: deviceStatus[req.params.code] || null,
-      latest,
-    });
-  } catch (err) {
-    console.error('GET latest failed:', err.message);
-    res.status(500).json({ error: 'Could not load readings' });
-  }
-});
-
-// Example: /api/devices/NH3-SIM-001/history?sensor=temp&from=2026-12-20&limit=100
-app.get('/api/devices/:code/history', async (req, res) => {
-  try {
-    const { sensor, from, to, limit } = req.query;
-    const rows = await db.getHistory(req.params.code, { sensor, from, to, limit });
-    res.json(rows);
-  } catch (err) {
-    console.error('GET history failed:', err.message);
-    res.status(400).json({ error: 'Could not load history (check the date format)' });
-  }
-});
+app.use('/api/auth', auth.router);
+app.use('/api/admin/devices', devices.adminRouter); // must come before /api/admin
+app.use('/api/admin', auth.adminRouter);
+app.use('/api/devices', devices.router); // every device route requires login and checks ownership
 
 // ---------- MQTT connection (EMQX, TLS on port 8883) ----------
 const options = {
@@ -128,7 +87,7 @@ async function handleReading(deviceCode, text) {
     return;
   }
 
-  // Only save readings from devices registered in the database.
+  // Only save readings from devices an admin has registered.
   if (!(await db.deviceExists(deviceCode))) {
     console.warn(`Ignored reading from unregistered device: ${deviceCode}`);
     return;
@@ -156,7 +115,7 @@ client.on('message', (topic, payload) => {
     } catch {
       // plain text is fine
     }
-    deviceStatus[deviceCode] = { status, updatedAt: new Date().toISOString() };
+    devices.setMqttStatus(deviceCode, status);
     console.log(`Status of ${deviceCode}: ${status}`);
   }
 });
