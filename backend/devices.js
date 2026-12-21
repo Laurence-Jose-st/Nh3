@@ -30,6 +30,22 @@ function isOnline(lastSeen) {
   return Date.now() - new Date(lastSeen).getTime() <= ONLINE_WINDOW_SECONDS * 1000;
 }
 
+// A device is online when it sent a reading within the window, unless it announced "offline"
+// (Ctrl+C on the simulator, or the broker's Last Will when a device drops) after that last reading.
+// A newer reading always wins, so a device that restarts without sending "online" still counts.
+function computeOnline(deviceCode, lastSeen) {
+  if (!isOnline(lastSeen)) return false;
+  const entry = mqttStatus[deviceCode];
+  if (
+    entry &&
+    String(entry.status).toLowerCase() === 'offline' &&
+    new Date(entry.updatedAt).getTime() >= new Date(lastSeen).getTime()
+  ) {
+    return false;
+  }
+  return true;
+}
+
 function humanAgo(date) {
   const seconds = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 1000));
   if (seconds < 60) return `${seconds} seconds ago`;
@@ -68,7 +84,7 @@ function describeDevice(row, lastSeen) {
     deviceCode: row.device_code,
     name: row.name,
     location: row.location,
-    online: isOnline(lastSeen),
+    online: computeOnline(row.device_code, lastSeen),
     lastSeen: lastSeen || null,
     mqttStatus: mqttStatus[row.device_code] || null,
   };
@@ -281,7 +297,7 @@ router.get(
     const lastSeen = (await getLastSeenMap([req.deviceCode]))[req.deviceCode];
     res.json({
       deviceCode: req.deviceCode,
-      online: isOnline(lastSeen),
+      online: computeOnline(req.deviceCode, lastSeen),
       lastSeen: lastSeen || null,
       mqttStatus: mqttStatus[req.deviceCode] || null,
       latest,
