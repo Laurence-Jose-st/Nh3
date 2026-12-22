@@ -4,6 +4,7 @@ import AppHeader from '../components/AppHeader';
 import StatusBadge from '../components/StatusBadge';
 import SensorCard from '../components/SensorCard';
 import DeviceSelect from '../components/DeviceSelect';
+import TrendChart from '../components/TrendChart';
 import Alert from '../components/Alert';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/format';
@@ -63,6 +64,7 @@ function DeviceView({ device }) {
               <SensorCard key={key} sensorKey={key} reading={data.latest[key]} stale={!online} now={now} />
             ))}
           </ul>
+          <TrendChart deviceCode={device.deviceCode} sensorKeys={keys} />
         </>
       )}
     </section>
