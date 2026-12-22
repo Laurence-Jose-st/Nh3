@@ -20,6 +20,11 @@ const SERIES_RANGES = {
   '7d': { seconds: 7 * 24 * 60 * 60, bucket: 60 * 60 },
 };
 
+const HISTORY_PAGE_SIZE = 25;
+const HISTORY_MAX_PAGE_SIZE = 100;
+// A CSV export holds every matching row in memory, so it has a ceiling (change it in .env if needed).
+const exportMaxRows = () => Number(process.env.EXPORT_MAX_ROWS) || 100000;
+
 const CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/; // for example NH3-123 or NH3-SIM-001
 
 // ---------- Helpers ----------
@@ -68,6 +73,32 @@ function humanAgo(totalSeconds) {
   const hours = Math.round(minutes / 60);
   if (hours < 48) return `${hours} hours ago`;
   return `${Math.round(hours / 24)} days ago`;
+}
+
+// Reads ?sensor=&from=&to= for the history table and the CSV export.
+function parseReadingFilter(query) {
+  const sensor = typeof query.sensor === 'string' && query.sensor.trim() ? query.sensor.trim() : null;
+  if (sensor && !/^[A-Za-z0-9_]{1,32}$/.test(sensor)) return { error: 'Choose a valid sensor' };
+
+  const dates = {};
+  for (const key of ['from', 'to']) {
+    if (query[key] === undefined || query[key] === '') continue;
+    const date = new Date(String(query[key]));
+    if (Number.isNaN(date.getTime())) return { error: `"${key}" is not a valid date` };
+    dates[key] = date;
+  }
+  if (dates.from && dates.to && dates.from > dates.to) {
+    return { error: 'The start date must be before the end date' };
+  }
+  return { filter: { sensor, from: dates.from || null, to: dates.to || null } };
+}
+
+// Text cells are quoted, and a leading = + - @ is neutralised so a spreadsheet never runs
+// a device-supplied sensor name as a formula.
+function csvText(value) {
+  let text = String(value);
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
 }
 
 // Wraps a route so an unexpected error becomes a clean 500 instead of crashing the request.
@@ -242,6 +273,14 @@ const setupLimiter = rateLimit({
   message: { error: 'Too many attempts. Please try again later.' },
 });
 
+const exportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many exports. Please try again later.' },
+});
+
 // ---------- User routes (mounted at /api/devices) ----------
 const router = express.Router();
 router.use(requireAuth);
@@ -324,17 +363,67 @@ router.get(
   })
 );
 
-// Example: /api/devices/NH3-123/history?sensor=temp&from=2026-12-20&limit=100
+// One page of readings for the History table, newest first.
+// Example: /api/devices/NH3-123/history?sensor=temp&from=2026-12-20T00:00:00Z&page=2&pageSize=25
 router.get(
   '/:code/history',
   requireDeviceAccess,
   handle(async (req, res) => {
-    const { sensor, from, to, limit } = req.query;
-    try {
-      res.json(await db.getHistory(req.deviceCode, { sensor, from, to, limit }));
-    } catch {
-      res.status(400).json({ error: 'Could not load history (check the date format)' });
+    const parsed = parseReadingFilter(req.query);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+    const pageSize = Math.min(Math.max(parseInt(req.query.pageSize, 10) || HISTORY_PAGE_SIZE, 1), HISTORY_MAX_PAGE_SIZE);
+    const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 1000000);
+    const { total, rows } = await db.getHistoryPage(req.deviceCode, parsed.filter, {
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    });
+    res.json({
+      deviceCode: req.deviceCode,
+      page,
+      pageSize,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      rows,
+    });
+  })
+);
+
+// Every matching reading as a CSV file (oldest first).
+// Example: /api/devices/NH3-123/export.csv?sensor=temp&from=2026-12-14T00:00:00Z
+router.get(
+  '/:code/export.csv',
+  requireDeviceAccess,
+  exportLimiter,
+  handle(async (req, res) => {
+    const parsed = parseReadingFilter(req.query);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+    const total = await db.countReadings(req.deviceCode, parsed.filter);
+    if (total > exportMaxRows()) {
+      return res.status(400).json({
+        error: `Too many readings to export (${total}). Choose a shorter date range or a single sensor.`,
+      });
     }
+
+    const readings = await db.getReadingsForExport(req.deviceCode, parsed.filter);
+    const lines = ['device,timestamp,sensor,value'];
+    for (const reading of readings) {
+      lines.push(
+        [
+          csvText(req.deviceCode),
+          new Date(reading.recordedAt).toISOString(),
+          csvText(reading.sensor),
+          String(reading.value),
+        ].join(',')
+      );
+    }
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${req.deviceCode}-readings.csv"`,
+      'Cache-Control': 'no-store',
+    });
+    res.send(lines.join('\r\n') + '\r\n');
   })
 );
 

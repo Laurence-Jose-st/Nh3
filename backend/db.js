@@ -94,40 +94,65 @@ async function getLatest(deviceCode) {
   return latest;
 }
 
-// Past readings, optionally filtered by sensor and date range.
-async function getHistory(deviceCode, { sensor, from, to, limit } = {}) {
+// WHERE clause shared by the history table, the row count and the CSV export.
+// sensor, from and to are optional; values always go in as parameters.
+function readingFilter(deviceCode, { sensor, from, to } = {}) {
   const conditions = ['device_code = $1'];
   const params = [deviceCode];
-
   if (sensor) {
     params.push(sensor);
     conditions.push(`sensor_type = $${params.length}`);
   }
   if (from) {
-    params.push(from);
+    params.push(from.toISOString());
     conditions.push(`recorded_at >= $${params.length}::timestamptz`);
   }
   if (to) {
-    params.push(to);
+    params.push(to.toISOString());
     conditions.push(`recorded_at <= $${params.length}::timestamptz`);
   }
+  return { where: conditions.join(' and '), params };
+}
 
-  const max = Math.min(Math.max(Number(limit) || 500, 1), 5000);
-  params.push(max);
+const toReading = (row) => ({
+  sensor: row.sensor_type,
+  value: Number(row.value),
+  recordedAt: row.recorded_at,
+});
 
+// One page of readings, newest first, plus the total number of matches.
+// The id breaks ties (one reading has several sensors with the same time), so pages never overlap.
+async function getHistoryPage(deviceCode, filter, { limit, offset }) {
+  const { where, params } = readingFilter(deviceCode, filter);
+  const counted = await pool.query(`select count(*)::int as total from readings where ${where}`, params);
+  const page = await pool.query(
+    `select sensor_type, value, recorded_at
+     from readings
+     where ${where}
+     order by recorded_at desc, id desc
+     limit $${params.length + 1} offset $${params.length + 2}`,
+    [...params, limit, offset]
+  );
+  return { total: counted.rows[0].total, rows: page.rows.map(toReading) };
+}
+
+async function countReadings(deviceCode, filter) {
+  const { where, params } = readingFilter(deviceCode, filter);
+  const { rows } = await pool.query(`select count(*)::int as total from readings where ${where}`, params);
+  return rows[0].total;
+}
+
+// Every matching reading, oldest first (the order spreadsheets expect). Check countReadings first.
+async function getReadingsForExport(deviceCode, filter) {
+  const { where, params } = readingFilter(deviceCode, filter);
   const { rows } = await pool.query(
     `select sensor_type, value, recorded_at
      from readings
-     where ${conditions.join(' and ')}
-     order by recorded_at desc
-     limit $${params.length}`,
+     where ${where}
+     order by recorded_at asc, id asc`,
     params
   );
-  return rows.map((r) => ({
-    sensor: r.sensor_type,
-    value: Number(r.value),
-    recordedAt: r.recorded_at,
-  }));
+  return rows.map(toReading);
 }
 
 // Readings averaged into time buckets for charts (a week of 5-second readings is far too many points).
@@ -163,7 +188,9 @@ module.exports = {
   saveReading,
   listDevices,
   getLatest,
-  getHistory,
+  getHistoryPage,
+  countReadings,
+  getReadingsForExport,
   getSeries,
   close,
 };
