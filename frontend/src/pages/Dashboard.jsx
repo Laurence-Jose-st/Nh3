@@ -43,6 +43,12 @@ function DeviceView({ device }) {
         <p className="mt-3 text-sm text-slate-600">
           {lastSeen ? `Last seen ${timeAgo(lastSeen, now)}` : 'No data received yet'}
         </p>
+        <Link
+          to={`/history?device=${encodeURIComponent(device.deviceCode)}`}
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-teal-700 hover:underline"
+        >
+          View history
+        </Link>
       </div>
 
       {error && !data && <Alert>{error}</Alert>}

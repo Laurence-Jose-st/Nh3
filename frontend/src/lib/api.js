@@ -58,8 +58,8 @@ export function refreshSession() {
   return refreshPromise;
 }
 
-// Use auth: false for calls that do not need a token (login, signup, logout).
-export async function api(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+// Sends the request; if the token is missing or expired, renews it once and retries.
+async function sendWithRetry(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
   const send = () =>
     fetch(`${API_URL}${path}`, {
       method,
@@ -73,8 +73,6 @@ export async function api(path, { method = 'GET', body, auth = true, headers = {
     });
 
   let res = await send();
-
-  // Token missing or expired: renew it once and retry
   if (res.status === 401 && auth) {
     try {
       await refreshSession();
@@ -84,10 +82,26 @@ export async function api(path, { method = 'GET', body, auth = true, headers = {
     }
     res = await send();
   }
+  return res;
+}
 
+// Use auth: false for calls that do not need a token (login, signup, logout).
+export async function api(path, options = {}) {
+  const res = await sendWithRetry(path, options);
   const data = await readJson(res);
   if (!res.ok) {
     throw new ApiError((data && data.error) || 'Something went wrong', res.status);
   }
   return data;
+}
+
+// Downloads a file (for example a CSV) with the login token. A plain link cannot send the
+// token, because it is kept only in memory. Returns a Blob.
+export async function apiDownload(path) {
+  const res = await sendWithRetry(path);
+  if (!res.ok) {
+    const data = await readJson(res);
+    throw new ApiError((data && data.error) || 'The download failed', res.status);
+  }
+  return res.blob();
 }
