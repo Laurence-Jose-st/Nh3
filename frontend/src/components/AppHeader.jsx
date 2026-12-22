@@ -14,14 +14,19 @@ export default function AppHeader() {
           <Link to="/dashboard" className="flex min-h-11 items-center font-bold text-teal-700">
             {APP_NAME}
           </Link>
-          {isAdmin && (
-            <Link
-              to="/admin/devices"
-              className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700"
-            >
-              Admin
+          <nav aria-label="Main" className="flex items-center gap-4">
+            <Link to="/history" className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700">
+              History
             </Link>
-          )}
+            {isAdmin && (
+              <Link
+                to="/admin/devices"
+                className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700"
+              >
+                Admin
+              </Link>
+            )}
+          </nav>
         </div>
         <div className="flex items-center justify-between gap-3 text-sm sm:justify-end">
           <span className="min-w-0 truncate text-slate-700">
