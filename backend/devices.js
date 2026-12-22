@@ -12,6 +12,14 @@ const EXPECTED_SENSORS = (process.env.EXPECTED_SENSORS || 'temp,ph,ammonia')
   .map((s) => s.trim())
   .filter(Boolean);
 
+// Chart ranges: how far back to look, and how wide each averaged point is.
+const SERIES_RANGES = {
+  '1h': { seconds: 60 * 60, bucket: 60 },
+  '6h': { seconds: 6 * 60 * 60, bucket: 5 * 60 },
+  '24h': { seconds: 24 * 60 * 60, bucket: 15 * 60 },
+  '7d': { seconds: 7 * 24 * 60 * 60, bucket: 60 * 60 },
+};
+
 const CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/; // for example NH3-123 or NH3-SIM-001
 
 // ---------- Helpers ----------
@@ -25,29 +33,35 @@ function normalizeCode(value) {
   return typeof value === 'string' ? value.trim().toUpperCase() : '';
 }
 
-function isOnline(lastSeen) {
-  if (!lastSeen) return false;
-  return Date.now() - new Date(lastSeen).getTime() <= ONLINE_WINDOW_SECONDS * 1000;
-}
+// Two clocks are involved: the database stamps each reading with its own clock, and this server
+// has another one. They are never compared directly (they can differ by seconds or minutes).
+// Instead the database reports how many seconds ago the newest reading was saved ("age"), and
+// this server measures how many seconds ago a status message arrived. Durations measured by
+// different clocks can be compared safely; clock times cannot.
+//
+// A reading arriving up to this many seconds after an "offline" message still counts as
+// "before it", because the last reading can still be on its way into the database.
+const OFFLINE_GRACE_SECONDS =
+  process.env.OFFLINE_GRACE_SECONDS !== undefined ? Number(process.env.OFFLINE_GRACE_SECONDS) : 3;
 
-// A device is online when it sent a reading within the window, unless it announced "offline"
-// (Ctrl+C on the simulator, or the broker's Last Will when a device drops) after that last reading.
-// A newer reading always wins, so a device that restarts without sending "online" still counts.
-function computeOnline(deviceCode, lastSeen) {
-  if (!isOnline(lastSeen)) return false;
+// ageSeconds = how long ago the newest reading was saved (null/undefined = never)
+function computeOnline(deviceCode, ageSeconds) {
+  if (ageSeconds === null || ageSeconds === undefined) return false;
+  if (ageSeconds > ONLINE_WINDOW_SECONDS) return false;
+
+  // The device announced "offline" (Ctrl+C on the simulator, or the broker's Last Will when it
+  // drops). That counts unless a reading was saved clearly after the message. A device that
+  // restarts without sending "online" is still caught by its newer readings.
   const entry = mqttStatus[deviceCode];
-  if (
-    entry &&
-    String(entry.status).toLowerCase() === 'offline' &&
-    new Date(entry.updatedAt).getTime() >= new Date(lastSeen).getTime()
-  ) {
-    return false;
+  if (entry && String(entry.status).toLowerCase() === 'offline') {
+    const statusAge = (Date.now() - new Date(entry.updatedAt).getTime()) / 1000;
+    if (statusAge <= ageSeconds + OFFLINE_GRACE_SECONDS) return false;
   }
   return true;
 }
 
-function humanAgo(date) {
-  const seconds = Math.max(0, Math.round((Date.now() - new Date(date).getTime()) / 1000));
+function humanAgo(totalSeconds) {
+  const seconds = Math.max(0, Math.round(totalSeconds));
   if (seconds < 60) return `${seconds} seconds ago`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} minutes ago`;
@@ -66,26 +80,30 @@ const handle = (fn) => async (req, res) => {
   }
 };
 
-// Last time the server saved a reading for each device (uses the server clock, not the device's).
+// When each device's newest reading was saved. The age comes from the database's own clock;
+// lastSeen is worked out from it, so it is consistent with this server's clock.
 async function getLastSeenMap(codes) {
   if (codes.length === 0) return {};
   const { rows } = await db.query(
-    `select device_code, max(created_at) as last_seen
+    `select device_code, extract(epoch from (now() - max(created_at)))::float8 as age_seconds
      from readings where device_code = any($1::text[]) group by device_code`,
     [codes]
   );
   const map = {};
-  for (const row of rows) map[row.device_code] = row.last_seen;
+  for (const row of rows) {
+    const ageSeconds = Math.max(0, Number(row.age_seconds));
+    map[row.device_code] = { ageSeconds, lastSeen: new Date(Date.now() - ageSeconds * 1000) };
+  }
   return map;
 }
 
-function describeDevice(row, lastSeen) {
+function describeDevice(row, seen) {
   return {
     deviceCode: row.device_code,
     name: row.name,
     location: row.location,
-    online: computeOnline(row.device_code, lastSeen),
-    lastSeen: lastSeen || null,
+    online: computeOnline(row.device_code, seen && seen.ageSeconds),
+    lastSeen: seen ? seen.lastSeen : null,
     mqttStatus: mqttStatus[row.device_code] || null,
   };
 }
@@ -131,11 +149,12 @@ async function runSetupChecks(code, userId) {
 
   // 2. Has the device sent data recently?
   const seen = await db.query(
-    'select max(created_at) as last_seen from readings where device_code = $1',
+    `select extract(epoch from (now() - max(created_at)))::float8 as age_seconds
+     from readings where device_code = $1`,
     [code]
   );
-  const lastSeen = seen.rows[0] && seen.rows[0].last_seen;
-  if (!lastSeen) {
+  const age = seen.rows[0] ? seen.rows[0].age_seconds : null;
+  if (age === null || age === undefined) {
     checks.push({
       id: 'online',
       label: 'Device is online',
@@ -143,19 +162,19 @@ async function runSetupChecks(code, userId) {
       message: 'No data has been received from this device yet.',
       hint: 'Check that the device is powered on, connected to Wi-Fi, and sending readings.',
     });
-  } else if (isOnline(lastSeen)) {
+  } else if (age <= ONLINE_WINDOW_SECONDS) {
     checks.push({
       id: 'online',
       label: 'Device is online',
       status: 'pass',
-      message: `Last data received ${humanAgo(lastSeen)}.`,
+      message: `Last data received ${humanAgo(age)}.`,
     });
   } else {
     checks.push({
       id: 'online',
       label: 'Device is online',
       status: 'warning',
-      message: `Last data received ${humanAgo(lastSeen)}, which is longer than ${ONLINE_WINDOW_SECONDS} seconds ago.`,
+      message: `Last data received ${humanAgo(age)}, which is longer than ${ONLINE_WINDOW_SECONDS} seconds ago.`,
       hint: 'Check the device power and Wi-Fi connection.',
     });
   }
@@ -241,8 +260,8 @@ router.get(
            order by d.device_code`,
           [req.user.id]
         );
-    const lastSeen = await getLastSeenMap(rows.map((r) => r.device_code));
-    res.json(rows.map((r) => describeDevice(r, lastSeen[r.device_code])));
+    const seen = await getLastSeenMap(rows.map((r) => r.device_code));
+    res.json(rows.map((r) => describeDevice(r, seen[r.device_code])));
   })
 );
 
@@ -294,11 +313,11 @@ router.get(
   requireDeviceAccess,
   handle(async (req, res) => {
     const latest = await db.getLatest(req.deviceCode);
-    const lastSeen = (await getLastSeenMap([req.deviceCode]))[req.deviceCode];
+    const seen = (await getLastSeenMap([req.deviceCode]))[req.deviceCode];
     res.json({
       deviceCode: req.deviceCode,
-      online: computeOnline(req.deviceCode, lastSeen),
-      lastSeen: lastSeen || null,
+      online: computeOnline(req.deviceCode, seen && seen.ageSeconds),
+      lastSeen: seen ? seen.lastSeen : null,
       mqttStatus: mqttStatus[req.deviceCode] || null,
       latest,
     });
@@ -316,6 +335,41 @@ router.get(
     } catch {
       res.status(400).json({ error: 'Could not load history (check the date format)' });
     }
+  })
+);
+
+// Averaged readings for the trend chart.
+// Example: /api/devices/NH3-123/series?sensor=temp&range=24h
+router.get(
+  '/:code/series',
+  requireDeviceAccess,
+  handle(async (req, res) => {
+    const sensor = typeof req.query.sensor === 'string' ? req.query.sensor.trim() : '';
+    if (!/^[A-Za-z0-9_]{1,32}$/.test(sensor)) {
+      return res.status(400).json({ error: 'Choose a sensor' });
+    }
+    const rangeKey = typeof req.query.range === 'string' ? req.query.range : '24h';
+    const range = SERIES_RANGES[rangeKey];
+    if (!range) {
+      return res.status(400).json({ error: `range must be one of ${Object.keys(SERIES_RANGES).join(', ')}` });
+    }
+
+    const to = new Date();
+    const from = new Date(to.getTime() - range.seconds * 1000);
+    const points = await db.getSeries(req.deviceCode, sensor, {
+      from,
+      to,
+      bucketSeconds: range.bucket,
+    });
+    res.json({
+      deviceCode: req.deviceCode,
+      sensor,
+      range: rangeKey,
+      from: from.toISOString(),
+      to: to.toISOString(),
+      bucketSeconds: range.bucket,
+      points,
+    });
   })
 );
 
@@ -369,10 +423,10 @@ adminRouter.get(
        left join users u on u.id = ud.user_id
        order by d.device_code`
     );
-    const lastSeen = await getLastSeenMap(rows.map((r) => r.device_code));
+    const seen = await getLastSeenMap(rows.map((r) => r.device_code));
     res.json(
       rows.map((r) => ({
-        ...describeDevice(r, lastSeen[r.device_code]),
+        ...describeDevice(r, seen[r.device_code]),
         owner: r.owner || null,
         createdAt: r.created_at,
       }))

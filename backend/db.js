@@ -6,11 +6,11 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 
-// Supabase requires SSL. If you ever get an SSL/certificate error, tell your team
-// before changing this setting.
+// Supabase requires SSL. Set DATABASE_SSL=false only for a database on your own computer.
+// If you ever get an SSL/certificate error with Supabase, tell your team before changing this.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
   max: 5,
 });
 
@@ -130,6 +130,28 @@ async function getHistory(deviceCode, { sensor, from, to, limit } = {}) {
   }));
 }
 
+// Readings averaged into time buckets for charts (a week of 5-second readings is far too many points).
+// Returns one row per bucket that has data: { t, avg, min, max, count }.
+async function getSeries(deviceCode, sensor, { from, to, bucketSeconds }) {
+  const { rows } = await pool.query(
+    `select to_timestamp(floor(extract(epoch from recorded_at) / $3::double precision) * $3::double precision) as bucket,
+            avg(value) as avg, min(value) as min, max(value) as max, count(*)::int as n
+     from readings
+     where device_code = $1 and sensor_type = $2
+       and recorded_at >= $4::timestamptz and recorded_at <= $5::timestamptz
+     group by bucket
+     order by bucket`,
+    [deviceCode, sensor, bucketSeconds, from.toISOString(), to.toISOString()]
+  );
+  return rows.map((r) => ({
+    t: r.bucket,
+    avg: Number(r.avg),
+    min: Number(r.min),
+    max: Number(r.max),
+    count: r.n,
+  }));
+}
+
 async function close() {
   await pool.end();
 }
@@ -142,5 +164,6 @@ module.exports = {
   listDevices,
   getLatest,
   getHistory,
+  getSeries,
   close,
 };
