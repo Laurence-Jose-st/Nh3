@@ -1,0 +1,55 @@
+export const RANGES = [
+  { key: '1h', label: '1 hour' },
+  { key: '6h', label: '6 hours' },
+  { key: '24h', label: '24 hours' },
+  { key: '7d', label: '7 days' },
+];
+
+export function rangeLabel(key) {
+  const found = RANGES.find((range) => range.key === key);
+  return found ? found.label : key;
+}
+
+// Gives every time bucket in the range a point, with null where the device sent nothing,
+// so the chart line breaks at gaps instead of drawing a straight line across them.
+export function fillBuckets(series) {
+  const size = series.bucketSeconds * 1000;
+  const from = new Date(series.from).getTime();
+  const to = new Date(series.to).getTime();
+  const byTime = new Map(series.points.map((point) => [new Date(point.t).getTime(), point]));
+
+  const filled = [];
+  for (let t = Math.floor(from / size) * size; t <= to; t += size) {
+    const point = byTime.get(t);
+    filled.push({
+      t,
+      avg: point ? point.avg : null,
+      min: point ? point.min : null,
+      max: point ? point.max : null,
+    });
+  }
+  return filled;
+}
+
+// Four evenly spaced labels along the bottom (few, so they fit on a phone)
+export function axisTicks(fromMs, toMs, count = 4) {
+  const step = (toMs - fromMs) / (count - 1);
+  return Array.from({ length: count }, (_, index) => Math.round(fromMs + step * index));
+}
+
+export function formatTick(ms, rangeKey) {
+  const date = new Date(ms);
+  if (rangeKey === '7d') return date.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatTooltipTime(ms) {
+  return new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// 900 -> "15 minutes", 3600 -> "hour"
+export function bucketLabel(seconds) {
+  if (seconds >= 3600) return seconds === 3600 ? 'hour' : `${seconds / 3600} hours`;
+  const minutes = seconds / 60;
+  return minutes === 1 ? 'minute' : `${minutes} minutes`;
+}
