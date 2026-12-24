@@ -8,6 +8,8 @@ const mqtt = require('mqtt');
 const db = require('./db');
 const auth = require('./auth');
 const devices = require('./devices');
+const alerts = require('./alerts');
+const limits = require('./limits');
 
 // ---------- Check required settings ----------
 const required = ['MQTT_URL', 'MQTT_USERNAME', 'MQTT_PASSWORD', 'DATABASE_URL', 'JWT_SECRET'];
@@ -42,6 +44,7 @@ app.use('/api/auth', auth.router);
 app.use('/api/admin/devices', devices.adminRouter); // must come before /api/admin
 app.use('/api/admin', auth.adminRouter);
 app.use('/api/devices', devices.router); // every device route requires login and checks ownership
+app.use('/api/devices', limits.router); // limits and alerts (same ownership rules)
 
 // ---------- MQTT connection (EMQX, TLS on port 8883) ----------
 const options = {
@@ -95,6 +98,16 @@ async function handleReading(deviceCode, text) {
 
   const saved = await db.saveReading(deviceCode, data);
   console.log(`Saved ${saved} values from ${deviceCode}`);
+
+  // Open or resolve alerts. A failure here must never lose the reading, which is already saved.
+  try {
+    const results = await alerts.processReading(deviceCode, data);
+    for (const { sensor, action } of results) {
+      if (action !== 'none') console.log(`Alert ${action}: ${deviceCode} ${sensor}`);
+    }
+  } catch (err) {
+    console.error(`Alert check failed for ${deviceCode}:`, err.message);
+  }
 }
 
 client.on('message', (topic, payload) => {
