@@ -6,6 +6,7 @@ import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AddDevice from './pages/AddDevice';
 import History from './pages/History';
+import Settings from './pages/Settings';
 import AdminDevices from './pages/AdminDevices';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
       <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
       <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />
+      <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/add-device" element={<RequireAuth><AddDevice /></RequireAuth>} />
       <Route
         path="/admin/devices"

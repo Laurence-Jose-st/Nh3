@@ -18,6 +18,9 @@ export default function AppHeader() {
             <Link to="/history" className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700">
               History
             </Link>
+            <Link to="/settings" className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700">
+              Settings
+            </Link>
             {isAdmin && (
               <Link
                 to="/admin/devices"

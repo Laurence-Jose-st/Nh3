@@ -69,3 +69,41 @@ alter table readings       enable row level security;
 alter table users          enable row level security;
 alter table refresh_tokens enable row level security;
 alter table user_devices   enable row level security;
+
+-- ============================================================
+-- M4: sensor limits and alerts (US-08, US-09)
+-- ============================================================
+
+-- Safe range per device and sensor. Either side can be left empty (for example only a maximum).
+create table if not exists sensor_limits (
+  device_code text not null references devices (device_code) on delete cascade,
+  sensor_type text not null,
+  min_value   numeric,
+  max_value   numeric,
+  updated_by  bigint references users (id) on delete set null,
+  updated_at  timestamptz not null default now(),
+  primary key (device_code, sensor_type),
+  check (min_value is not null or max_value is not null),
+  check (min_value is null or max_value is null or min_value < max_value)
+);
+
+-- One row per excursion: opened when a value leaves its range, resolved when it comes back.
+create table if not exists alerts (
+  id            bigint generated always as identity primary key,
+  device_code   text not null references devices (device_code) on delete cascade,
+  sensor_type   text not null,
+  direction     text not null check (direction in ('high', 'low')),
+  limit_value   numeric not null,            -- the limit that was crossed
+  trigger_value numeric not null,            -- the reading that opened the alert
+  peak_value    numeric not null,            -- the most extreme reading while it was open
+  opened_at     timestamptz not null,
+  resolved_at   timestamptz,
+  resolved_value numeric
+);
+-- A device can have only one open alert per sensor, even if two readings arrive at once.
+create unique index if not exists alerts_one_open_idx
+  on alerts (device_code, sensor_type) where resolved_at is null;
+create index if not exists alerts_device_opened_idx on alerts (device_code, opened_at desc);
+
+alter table sensor_limits enable row level security;
+alter table alerts        enable row level security;

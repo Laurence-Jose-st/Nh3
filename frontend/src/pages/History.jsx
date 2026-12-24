@@ -6,12 +6,15 @@ import SelectField from '../components/SelectField';
 import Field from '../components/Field';
 import Alert from '../components/Alert';
 import Pager from '../components/Pager';
+import StatusChip from '../components/StatusChip';
 import { api, apiDownload } from '../lib/api';
 import { defaultRange, toDateInput } from '../lib/dates';
 import { saveBlob } from '../lib/download';
 import { HISTORY_PAGE_SIZE, buildHistoryQuery } from '../lib/history';
 import { formatValue, orderedSensorKeys, sensorInfo } from '../lib/sensors';
+import { sensorStatus } from '../lib/limits';
 import { useHistory } from '../hooks/useHistory';
+import { useLimits } from '../hooks/useLimits';
 
 const PRIMARY =
   'min-h-11 rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60';
@@ -37,6 +40,8 @@ function DeviceHistory({ deviceCode }) {
   const [exportError, setExportError] = useState('');
 
   const { data, error, loading } = useHistory(deviceCode, applied, page);
+  const { limits } = useLimits(deviceCode);
+  const hasLimits = Object.keys(limits).length > 0;
   const today = toDateInput(new Date());
 
   // The sensor filter lists the sensors this device reports
@@ -161,11 +166,13 @@ function DeviceHistory({ deviceCode }) {
                       <th scope="col" className="px-3 py-3 font-semibold sm:px-4">Time</th>
                       <th scope="col" className="px-3 py-3 font-semibold sm:px-4">Sensor</th>
                       <th scope="col" className="px-3 py-3 text-right font-semibold sm:px-4">Value</th>
+                      <th scope="col" className="px-3 py-3 font-semibold sm:px-4">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.rows.map((row, index) => {
                       const info = sensorInfo(row.sensor);
+                      const status = sensorStatus(row.value, limits[row.sensor]);
                       return (
                         <tr key={`${row.recordedAt}-${row.sensor}-${index}`}>
                           <td className="whitespace-nowrap px-3 py-3 text-slate-600 sm:px-4">{formatTime(row.recordedAt)}</td>
@@ -174,12 +181,16 @@ function DeviceHistory({ deviceCode }) {
                             {formatValue(row.sensor, row.value)}
                             {info.unit ? ` ${info.unit}` : ''}
                           </td>
+                          <td className="whitespace-nowrap px-3 py-3 sm:px-4">
+                            {status === 'unset' ? <span className="text-slate-400">—</span> : <StatusChip status={status} />}
+                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
               </div>
+              {hasLimits && <p className="mt-2 text-xs text-slate-500">Status is based on the current limits.</p>}
               {data.totalPages > 1 && <Pager page={data.page} totalPages={data.totalPages} onChange={setPage} />}
             </>
           )}

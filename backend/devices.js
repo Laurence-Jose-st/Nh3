@@ -534,4 +534,4 @@ adminRouter.delete(
   })
 );
 
-module.exports = { router, adminRouter, setMqttStatus };
+module.exports = { router, adminRouter, setMqttStatus, requireDeviceAccess };

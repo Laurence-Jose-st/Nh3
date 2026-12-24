@@ -5,12 +5,16 @@ import StatusBadge from '../components/StatusBadge';
 import SensorCard from '../components/SensorCard';
 import DeviceSelect from '../components/DeviceSelect';
 import TrendChart from '../components/TrendChart';
+import AlertsPanel from '../components/AlertsPanel';
 import Alert from '../components/Alert';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { orderedSensorKeys } from '../lib/sensors';
+import { sensorStatus } from '../lib/limits';
 import { useDeviceLatest } from '../hooks/useDeviceLatest';
 import { useNow } from '../hooks/useNow';
+import { useLimits } from '../hooks/useLimits';
+import { useAlerts } from '../hooks/useAlerts';
 
 const BUTTON =
   'flex min-h-11 items-center justify-center rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800';
@@ -23,7 +27,10 @@ function subtitle(device) {
 // Live view of one device. The page remounts it (key) when another device is picked.
 function DeviceView({ device }) {
   const { data, error } = useDeviceLatest(device.deviceCode);
+  const { limits } = useLimits(device.deviceCode, 30000); // so limits changed in Settings show up here
+  const { data: alertData, error: alertError } = useAlerts(device.deviceCode);
   const now = useNow(10000);
+  const hasLimits = Object.keys(limits).length > 0;
 
   // The latest call is fresher than the device list, so prefer it for the status
   const online = data ? data.online : device.online;
@@ -67,9 +74,18 @@ function DeviceView({ device }) {
           {!online && <Alert type="warning">This device is offline. Showing the last known values.</Alert>}
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {keys.map((key) => (
-              <SensorCard key={key} sensorKey={key} reading={data.latest[key]} stale={!online} now={now} />
+              <SensorCard
+                key={key}
+                sensorKey={key}
+                reading={data.latest[key]}
+                limit={limits[key]}
+                status={sensorStatus(data.latest[key].value, limits[key])}
+                stale={!online}
+                now={now}
+              />
             ))}
           </ul>
+          <AlertsPanel deviceCode={device.deviceCode} data={alertData} error={alertError} hasLimits={hasLimits} now={now} />
           <TrendChart deviceCode={device.deviceCode} sensorKeys={keys} />
         </>
       )}
