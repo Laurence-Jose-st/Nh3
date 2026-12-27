@@ -23,6 +23,8 @@ const sensors = {
   temp:    { value: 28.0, min: 26,  max: 30,  step: 0.2,  spike: 36,  unit: 'C' },
   ph:      { value: 7.2,  min: 6.8, max: 7.8,  step: 0.05, spike: 9.2, unit: '' },
   ammonia: { value: 0.10, min: 0.0, max: 0.25, step: 0.01, spike: 1.2, unit: 'mg/L' },
+  humidity: { value: 60, min: 50, max: 68, step: 0.8, spike: 85, unit: '%' },
+  chlorine: { value: 0.5, min: 0.2, max: 0.9, step: 0.03, spike: 2.5, unit: 'mg/L' },
 };
 
 function clamp(n, lo, hi) {

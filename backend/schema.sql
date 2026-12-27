@@ -14,7 +14,7 @@ create table if not exists devices (
 create table if not exists readings (
   id          bigint generated always as identity primary key,
   device_code text not null references devices (device_code) on delete cascade,
-  sensor_type text not null,                 -- e.g. temp, ph, ammonia
+  sensor_type text not null,                 -- e.g. temp, ph, ammonia, humidity, chlorine
   value       numeric not null,
   recorded_at timestamptz not null,          -- timestamp sent by the device
   created_at  timestamptz not null default now()  -- when the backend saved it

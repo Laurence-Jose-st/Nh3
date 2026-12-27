@@ -2,8 +2,10 @@
 // Sensors that are not listed still appear, using their field name and two decimals.
 export const SENSORS = {
   temp: { label: 'Temperature', unit: '°C', decimals: 1 },
+  humidity: { label: 'Humidity', unit: '%', decimals: 0 },
   ph: { label: 'pH', unit: '', decimals: 2 },
   ammonia: { label: 'Ammonia (NH3)', unit: 'mg/L', decimals: 2 },
+  chlorine: { label: 'Chlorine', unit: 'mg/L', decimals: 2 },
 };
 
 export function sensorInfo(key) {
