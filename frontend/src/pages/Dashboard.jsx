@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
-import StatusBadge from '../components/StatusBadge';
+import DeviceCard from '../components/DeviceCard';
+import PageHeading from '../components/PageHeading';
 import SensorCard from '../components/SensorCard';
 import DeviceSelect from '../components/DeviceSelect';
 import TrendChart from '../components/TrendChart';
 import AlertsPanel from '../components/AlertsPanel';
 import Alert from '../components/Alert';
 import { api } from '../lib/api';
-import { timeAgo } from '../lib/format';
+import { formatClock } from '../lib/format';
 import { orderedSensorKeys } from '../lib/sensors';
 import { sensorStatus } from '../lib/limits';
 import { useDeviceLatest } from '../hooks/useDeviceLatest';
@@ -17,16 +18,31 @@ import { useLimits } from '../hooks/useLimits';
 import { useAlerts } from '../hooks/useAlerts';
 
 const BUTTON =
-  'flex min-h-11 items-center justify-center rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800';
+  'flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-3 text-base font-semibold text-white hover:bg-brand-dark';
 
-// The code is the title when the device has no name, so only repeat it under a name
-function subtitle(device) {
-  return [device.name ? device.deviceCode : null, device.location].filter(Boolean).join(' · ');
+// "Live · Updated 10:42", or a warning when the last refresh failed
+function LivePill({ updatedAt, error }) {
+  if (error) {
+    return (
+      <span className="inline-flex w-fit items-center gap-2 rounded-full bg-warn-bg px-3 py-1.5 text-sm font-semibold text-warn-text">
+        <span className="h-2 w-2 rounded-full bg-warn-text" aria-hidden="true" />
+        Reconnecting...
+      </span>
+    );
+  }
+  if (!updatedAt) return null;
+  return (
+    <span className="inline-flex w-fit items-center gap-2 rounded-full bg-ok-bg px-3 py-1.5 text-sm font-semibold text-ok-text">
+      <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+      Live · Updated {formatClock(updatedAt)}
+    </span>
+  );
 }
 
 // Live view of one device. The page remounts it (key) when another device is picked.
-function DeviceView({ device }) {
-  const { data, error } = useDeviceLatest(device.deviceCode);
+// picker = the device selector (only when the user has more than one device).
+function DeviceView({ device, picker }) {
+  const { data, error, updatedAt } = useDeviceLatest(device.deviceCode);
   const { limits } = useLimits(device.deviceCode, 30000); // so limits changed in Settings show up here
   const { data: alertData, error: alertError } = useAlerts(device.deviceCode);
   const now = useNow(10000);
@@ -36,59 +52,84 @@ function DeviceView({ device }) {
   const online = data ? data.online : device.online;
   const lastSeen = data ? data.lastSeen : device.lastSeen;
   const keys = data ? orderedSensorKeys(data.latest) : [];
+  const hasOpenAlert = Boolean(alertData) && alertData.openCount > 0;
 
   return (
-    <section aria-label={`Device ${device.deviceCode}`} className="space-y-4">
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold text-slate-900">{device.name || device.deviceCode}</h2>
-            {subtitle(device) && <p className="truncate text-sm text-slate-500">{subtitle(device)}</p>}
-          </div>
-          <StatusBadge online={online} />
-        </div>
-        <p className="mt-3 text-sm text-slate-600">
-          {lastSeen ? `Last seen ${timeAgo(lastSeen, now)}` : 'No data received yet'}
-        </p>
-        <Link
-          to={`/history?device=${encodeURIComponent(device.deviceCode)}`}
-          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-teal-700 hover:underline"
-        >
-          View history
-        </Link>
-      </div>
+    <section aria-label={`Device ${device.deviceCode}`} className="space-y-6">
+      <PageHeading>
+        <LivePill updatedAt={updatedAt} error={Boolean(error)} />
+      </PageHeading>
+
+      {picker}
+      <DeviceCard device={device} online={online} lastSeen={lastSeen} now={now} />
 
       {error && !data && <Alert>{error}</Alert>}
       {error && data && <Alert type="warning">Cannot reach the server. Showing the last values received. Retrying...</Alert>}
-      {!error && !data && <p className="text-slate-500">Loading readings...</p>}
+      {!error && !data && <p className="text-muted">Loading readings...</p>}
 
       {data && keys.length === 0 && (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center">
-          <h3 className="font-semibold text-slate-900">Waiting for the first reading</h3>
-          <p className="mt-1 text-sm text-slate-600">Values appear here as soon as the device sends data.</p>
+        <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center">
+          <h3 className="font-semibold text-ink">Waiting for the first reading</h3>
+          <p className="mt-1 text-sm text-muted">Values appear here as soon as the device sends data.</p>
         </div>
       )}
 
       {data && keys.length > 0 && (
         <>
           {!online && <Alert type="warning">This device is offline. Showing the last known values.</Alert>}
-          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {keys.map((key) => (
-              <SensorCard
-                key={key}
-                sensorKey={key}
-                reading={data.latest[key]}
-                limit={limits[key]}
-                status={sensorStatus(data.latest[key].value, limits[key])}
-                stale={!online}
-                now={now}
-              />
-            ))}
-          </ul>
-          <AlertsPanel deviceCode={device.deviceCode} data={alertData} error={alertError} hasLimits={hasLimits} now={now} />
-          <TrendChart deviceCode={device.deviceCode} sensorKeys={keys} />
+          {/* One grid, reordered with "order": on a phone an open alert comes first;
+              from lg up it is readings, then the chart next to the alerts. */}
+          <div className="grid gap-6 lg:grid-cols-3">
+            <section aria-labelledby="readings-heading" className="order-2 lg:order-1 lg:col-span-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 id="readings-heading" className="text-xl font-bold text-ink">
+                  Current readings
+                </h2>
+                <p className="text-sm text-muted">
+                  {keys.length} sensor{keys.length === 1 ? '' : 's'}
+                </p>
+              </div>
+              <ul className={`mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 ${keys.length === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}>
+                {keys.map((key) => (
+                  <SensorCard
+                    key={key}
+                    sensorKey={key}
+                    reading={data.latest[key]}
+                    limit={limits[key]}
+                    status={sensorStatus(data.latest[key].value, limits[key])}
+                    stale={!online}
+                    now={now}
+                  />
+                ))}
+              </ul>
+            </section>
+
+            <TrendChart
+              deviceCode={device.deviceCode}
+              sensorKeys={keys}
+              limits={limits}
+              className="order-3 lg:order-2 lg:col-span-2"
+            />
+            <AlertsPanel
+              deviceCode={device.deviceCode}
+              data={alertData}
+              error={alertError}
+              hasLimits={hasLimits}
+              limits={limits}
+              now={now}
+              className={`${hasOpenAlert ? 'order-1' : 'order-4'} self-start lg:order-3`}
+            />
+          </div>
         </>
       )}
+
+      <footer className="flex flex-col gap-1 pt-2 text-sm text-muted sm:flex-row sm:justify-between">
+        <p>
+          {device.name ? `${device.name} · ` : ''}
+          {device.deviceCode}
+        </p>
+        <p>Times in your local time</p>
+      </footer>
     </section>
   );
 }
@@ -123,43 +164,37 @@ export default function Dashboard() {
   const selected = devices && (devices.find((d) => d.deviceCode === selectedCode) || devices[0]);
 
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-canvas">
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Dashboard</h1>
-          {devices && devices.length > 0 && (
-            <Link to="/add-device" className={BUTTON}>
-              Add device
-            </Link>
-          )}
-        </div>
-
-        <div className="mt-6 space-y-4">
-          {error && !devices && <Alert>{error}</Alert>}
-          {!error && devices === null && <p className="text-slate-500">Loading your devices...</p>}
-
-          {devices && devices.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center sm:p-10">
-              <h2 className="text-lg font-semibold text-slate-900">No device linked</h2>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-slate-600">
-                Link your device with its code to see its readings here.
-              </p>
-              <Link to="/add-device" className={`${BUTTON} mx-auto mt-5 w-full sm:w-auto`}>
-                Add device
-              </Link>
-            </div>
-          )}
-
-          {selected && (
-            <>
-              {devices.length > 1 && (
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {selected ? (
+          <DeviceView
+            key={selected.deviceCode}
+            device={selected}
+            picker={
+              devices.length > 1 && (
                 <DeviceSelect devices={devices} value={selected.deviceCode} onChange={setSelectedCode} />
-              )}
-              <DeviceView key={selected.deviceCode} device={selected} />
-            </>
-          )}
-        </div>
+              )
+            }
+          />
+        ) : (
+          <div className="space-y-6">
+            <PageHeading />
+            {error && !devices && <Alert>{error}</Alert>}
+            {!error && devices === null && <p className="text-muted">Loading your devices...</p>}
+            {devices && devices.length === 0 && (
+              <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center sm:p-10">
+                <h2 className="text-lg font-semibold text-ink">No device linked</h2>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+                  Link your device with its code to see its readings here.
+                </p>
+                <Link to="/add-device" className={`${BUTTON} mx-auto mt-5 w-full sm:w-auto`}>
+                  Add device
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
       </main>
     </div>
   );

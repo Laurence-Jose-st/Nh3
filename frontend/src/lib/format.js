@@ -12,5 +12,23 @@ export function timeAgo(value, now = Date.now()) {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
+// "10:42" in the user's own time zone
+export function formatClock(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+// "Today, 10:42", "Yesterday, 10:42" or "Dec 26, 10:42" in the user's own time zone
+export function formatWhen(value, now = Date.now()) {
+  if (!value) return '';
+  const date = new Date(value);
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86400000);
+  if (days === 0) return `Today, ${formatClock(value)}`;
+  if (days === 1) return `Yesterday, ${formatClock(value)}`;
+  const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${day}, ${formatClock(value)}`;
+}
+
 // Same rule as the backend: 3 to 32 characters, letters, numbers or dashes
 export const DEVICE_CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;

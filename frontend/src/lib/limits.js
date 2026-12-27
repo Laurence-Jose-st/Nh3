@@ -2,24 +2,38 @@ import { formatValue, sensorInfo } from './sensors';
 
 // A value counts as "near the limit" when it is within this fraction of the range from a limit
 export const NEAR_LIMIT_FRACTION = 0.1;
+// Past a limit by up to this fraction of the range is a Warning; further than that is Critical
+export const CRITICAL_OVERSHOOT_FRACTION = 0.1;
 
 export const STATUS = {
-  normal: { label: 'Normal', chip: 'bg-teal-50 text-teal-800', card: 'border-teal-200 bg-white' },
-  warning: { label: 'Near limit', chip: 'bg-amber-100 text-amber-900', card: 'border-amber-300 bg-amber-50' },
-  critical: { label: 'Out of range', chip: 'bg-red-100 text-red-800', card: 'border-red-300 bg-red-50' },
+  normal: { label: 'Normal', chip: 'bg-ok-bg text-ok-text', dot: 'bg-ok-text', tile: 'bg-ok-bg text-ok-text' },
+  warning: { label: 'Warning', chip: 'bg-warn-bg text-warn-text', dot: 'bg-warn-text', tile: 'bg-warn-bg text-warn-text' },
+  critical: { label: 'Critical', chip: 'bg-crit-bg text-crit-text', dot: 'bg-crit-text', tile: 'bg-crit-bg text-crit-text' },
 };
 
+// The size of the safe range. With only one limit, its own size is used so the percentages still work.
+function rangeSpan(limit) {
+  const span =
+    limit.min !== null && limit.max !== null ? limit.max - limit.min : Math.abs(limit.min !== null ? limit.min : limit.max);
+  return span || 1;
+}
+
 // limit = { min, max } (either can be null) or undefined when nothing is set.
-// Returns 'unset', 'normal', 'warning' (near a limit) or 'critical' (outside the limits).
+// Returns 'unset', 'normal', 'warning' or 'critical':
+//   warning  = near a limit, or past it by up to 10% of the range
+//   critical = past a limit by more than 10% of the range
 export function sensorStatus(value, limit) {
   if (!limit || (limit.min === null && limit.max === null)) return 'unset';
   if (value === null || value === undefined || Number.isNaN(Number(value))) return 'unset';
 
-  if ((limit.max !== null && value > limit.max) || (limit.min !== null && value < limit.min)) return 'critical';
+  const span = rangeSpan(limit);
+  const past = Math.max(
+    limit.max !== null ? value - limit.max : -Infinity,
+    limit.min !== null ? limit.min - value : -Infinity
+  );
+  if (past > 0) return past / span > CRITICAL_OVERSHOOT_FRACTION ? 'critical' : 'warning';
 
-  const span =
-    limit.min !== null && limit.max !== null ? limit.max - limit.min : Math.abs(limit.min !== null ? limit.min : limit.max);
-  const margin = (span || 1) * NEAR_LIMIT_FRACTION;
+  const margin = span * NEAR_LIMIT_FRACTION;
   if ((limit.max !== null && value >= limit.max - margin) || (limit.min !== null && value <= limit.min + margin)) {
     return 'warning';
   }
@@ -34,4 +48,14 @@ export function describeLimit(sensorKey, limit) {
   if (limit.min !== null && limit.max !== null) return `${fmt(limit.min)} – ${fmt(limit.max)}${suffix}`;
   if (limit.max !== null) return `max ${fmt(limit.max)}${suffix}`;
   return `min ${fmt(limit.min)}${suffix}`;
+}
+
+// "18–28 °C", "Max 8.50", "Min 24.0 °C" (the Target line on a sensor card)
+export function describeTarget(sensorKey, limit) {
+  const { unit } = sensorInfo(sensorKey);
+  const suffix = unit ? ` ${unit}` : '';
+  const fmt = (value) => formatValue(sensorKey, value);
+  if (limit.min !== null && limit.max !== null) return `${fmt(limit.min)}–${fmt(limit.max)}${suffix}`;
+  if (limit.max !== null) return `Max ${fmt(limit.max)}${suffix}`;
+  return `Min ${fmt(limit.min)}${suffix}`;
 }
