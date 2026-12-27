@@ -26,5 +26,13 @@
   --color-hero-sub: #b8dcd3;
   --color-hero-label: #c9ede4;
 
+  --color-ok-bg: #e3f3ee;
+  --color-ok-text: #14574f;
+  --color-warn-bg: #fdefcf;
+  --color-warn-text: #7a4f00;
+  --color-warn-line: #d9a13c;
+  --color-crit-bg: #fbe4e1;
+  --color-crit-text: #a13630;
+
   --shadow-card: 0 6px 18px rgb(19 42 39 / 0.07);
 }

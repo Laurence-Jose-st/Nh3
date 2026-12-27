@@ -1,51 +1,43 @@
-import { Link } from 'react-router-dom';
-import { APP_NAME } from '../config';
-import { useAuth } from '../auth/useAuth';
+import { Link, NavLink } from 'react-router-dom';
+import BrandMark from './BrandMark';
+import UserMenu from './UserMenu';
 
-// Mobile-first: two stacked rows on phones, one row from the sm breakpoint up.
+const TABS = [
+  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/history', label: 'History' },
+  { to: '/settings', label: 'Settings' },
+];
+
+const tab = ({ isActive }) =>
+  `flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand ${
+    isActive ? 'bg-ok-bg text-brand' : 'text-muted hover:text-ink'
+  }`;
+
+// Mobile-first: logo and account menu on the first row, the three tabs full width on a second row.
+// From md up everything sits in one row with the tabs in the middle. NavLink marks the current page (aria-current).
 export default function AppHeader() {
-  const { user, logout } = useAuth();
-  const isAdmin = user.role === 'admin';
-
   return (
-    <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center justify-between gap-4">
-          <Link to="/dashboard" className="flex min-h-11 items-center font-bold text-teal-700">
-            {APP_NAME}
-          </Link>
-          <nav aria-label="Main" className="flex items-center gap-4">
-            <Link to="/history" className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700">
-              History
-            </Link>
-            <Link to="/settings" className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700">
-              Settings
-            </Link>
-            {isAdmin && (
-              <Link
-                to="/admin/devices"
-                className="flex min-h-11 items-center text-sm font-medium text-slate-600 hover:text-teal-700"
-              >
-                Admin
-              </Link>
-            )}
-          </nav>
-        </div>
-        <div className="flex items-center justify-between gap-3 text-sm sm:justify-end">
-          <span className="min-w-0 truncate text-slate-700">
-            {user.username}
-            {isAdmin && (
-              <span className="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-800">
-                admin
-              </span>
-            )}
-          </span>
-          <button
-            onClick={logout}
-            className="min-h-11 shrink-0 rounded-lg border border-slate-300 px-4 py-2 font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Log out
-          </button>
+    <header className="border-b border-line bg-white">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-6 md:flex-nowrap md:py-3 lg:px-8">
+        <Link
+          to="/dashboard"
+          aria-label="Nh3 Sense, go to the Dashboard"
+          className="order-1 flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <BrandMark />
+        </Link>
+        <nav
+          aria-label="Main"
+          className="order-3 grid w-full grid-cols-3 gap-2 pb-1 md:order-2 md:flex md:w-auto md:flex-1 md:justify-center md:pb-0"
+        >
+          {TABS.map((item) => (
+            <NavLink key={item.to} to={item.to} className={tab}>
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="order-2 ml-auto md:order-3 md:ml-0">
+          <UserMenu />
         </div>
       </div>
     </header>
