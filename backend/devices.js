@@ -20,6 +20,39 @@ const SERIES_RANGES = {
   '7d': { seconds: 7 * 24 * 60 * 60, bucket: 60 * 60 },
 };
 
+// A custom chart range (the History page) may span at most a year.
+const SERIES_MAX_SPAN_SECONDS = 366 * 24 * 60 * 60;
+const SERIES_BUCKET_STEPS = [60, 5 * 60, 15 * 60, 60 * 60, 6 * 60 * 60, 24 * 60 * 60];
+const SERIES_TARGET_POINTS = 400;
+
+// Picks the time window and bucket size for /series.
+// ?range=24h uses a preset. ?from=...&to=... (ISO times, "to" defaults to now and never goes past it)
+// uses a custom window, with a bucket wide enough to keep the chart under about 400 points.
+function seriesWindow(query, now) {
+  if (query.from !== undefined && query.from !== '') {
+    const from = new Date(String(query.from));
+    if (Number.isNaN(from.getTime())) return { error: '"from" is not a valid date' };
+    let to = now;
+    if (query.to !== undefined && query.to !== '') {
+      to = new Date(String(query.to));
+      if (Number.isNaN(to.getTime())) return { error: '"to" is not a valid date' };
+      if (to > now) to = now;
+    }
+    const span = (to.getTime() - from.getTime()) / 1000;
+    if (span <= 0) return { error: 'The start date must be before the end date' };
+    if (span > SERIES_MAX_SPAN_SECONDS) return { error: 'Choose a range of one year or less' };
+    const bucket =
+      SERIES_BUCKET_STEPS.find((step) => span / step <= SERIES_TARGET_POINTS) ||
+      SERIES_BUCKET_STEPS[SERIES_BUCKET_STEPS.length - 1];
+    return { rangeKey: 'custom', from, to, bucket };
+  }
+
+  const rangeKey = typeof query.range === 'string' ? query.range : '24h';
+  const range = SERIES_RANGES[rangeKey];
+  if (!range) return { error: `range must be one of ${Object.keys(SERIES_RANGES).join(', ')}` };
+  return { rangeKey, from: new Date(now.getTime() - range.seconds * 1000), to: now, bucket: range.bucket };
+}
+
 const HISTORY_PAGE_SIZE = 25;
 const HISTORY_MAX_PAGE_SIZE = 100;
 // A CSV export holds every matching row in memory, so it has a ceiling (change it in .env if needed).
@@ -437,18 +470,14 @@ router.get(
     if (!/^[A-Za-z0-9_]{1,32}$/.test(sensor)) {
       return res.status(400).json({ error: 'Choose a sensor' });
     }
-    const rangeKey = typeof req.query.range === 'string' ? req.query.range : '24h';
-    const range = SERIES_RANGES[rangeKey];
-    if (!range) {
-      return res.status(400).json({ error: `range must be one of ${Object.keys(SERIES_RANGES).join(', ')}` });
-    }
+    const window = seriesWindow(req.query, new Date());
+    if (window.error) return res.status(400).json({ error: window.error });
+    const { rangeKey, from, to, bucket } = window;
 
-    const to = new Date();
-    const from = new Date(to.getTime() - range.seconds * 1000);
     const points = await db.getSeries(req.deviceCode, sensor, {
       from,
       to,
-      bucketSeconds: range.bucket,
+      bucketSeconds: bucket,
     });
     res.json({
       deviceCode: req.deviceCode,
@@ -456,7 +485,7 @@ router.get(
       range: rangeKey,
       from: from.toISOString(),
       to: to.toISOString(),
-      bucketSeconds: range.bucket,
+      bucketSeconds: bucket,
       points,
     });
   })
@@ -534,4 +563,4 @@ adminRouter.delete(
   })
 );
 
-module.exports = { router, adminRouter, setMqttStatus, requireDeviceAccess };
+module.exports = { router, adminRouter, setMqttStatus, requireDeviceAccess, seriesWindow };
