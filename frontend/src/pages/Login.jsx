@@ -1,72 +1,92 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
-import Field from '../components/Field';
-import Alert from '../components/Alert';
+import AuthField from '../components/AuthField';
+import AuthAlert from '../components/AuthAlert';
+import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
+
+const ERROR_ID = 'login-error';
 
 export default function Login() {
   const { login } = useAuth();
   const location = useLocation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null); // { title, message, credentials }
   const [submitting, setSubmitting] = useState(false);
 
   const notice = location.state && location.state.message;
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError('');
+
+    if (!username.trim() || !password) {
+      setError({ title: 'Missing details', message: 'Enter your username and password.', credentials: false });
+      return;
+    }
+
+    setError(null);
     setSubmitting(true);
     try {
       // On success the route guard moves the user on to the app
       await login(username.trim(), password);
     } catch (err) {
-      setError(err.message);
+      const wrongCredentials = err.status === 401;
+      setError({
+        title: 'Couldn’t sign in',
+        message: wrongCredentials
+          ? 'Check your username and password, then try again.'
+          : err.status
+            ? err.message // for example "Too many attempts. Please try again later."
+            : 'We couldn’t reach the server. Check your connection and try again.',
+        credentials: wrongCredentials,
+      });
       setSubmitting(false);
     }
   }
 
   return (
     <AuthLayout
-      title="Log in"
-      subtitle="Welcome back. Log in to see your sensor readings."
+      title="Sign in"
+      subtitle="Access your devices, readings, and alerts."
       footer={
         <>
-          No account yet?{' '}
-          <Link to="/signup" className="font-semibold text-teal-700 hover:underline">
-            Sign up
+          New here?{' '}
+          <Link to="/signup" className={authLink}>
+            Create an account
           </Link>
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {notice && <Alert type="info">{notice}</Alert>}
-        {error && <Alert>{error}</Alert>}
-        <Field
+      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+        {notice && <AuthAlert type="info">{notice}</AuthAlert>}
+        <AuthField
           label="Username"
           id="username"
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
+          onChange={(event) => setUsername(event.target.value)}
         />
-        <Field
+        <AuthField
           label="Password"
           id="password"
           type="password"
           autoComplete="current-password"
+          invalid={Boolean(error && error.credentials)}
+          describedBy={error ? ERROR_ID : undefined}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
+          onChange={(event) => setPassword(event.target.value)}
         />
-        <button
-          type="submit"
-          disabled={submitting || !username || !password}
-          className="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {submitting ? 'Logging in...' : 'Log in'}
+        {error && (
+          <AuthAlert id={ERROR_ID} title={error.title}>
+            {error.message}
+          </AuthAlert>
+        )}
+        <button type="submit" disabled={submitting} className={authButton}>
+          {submitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
     </AuthLayout>

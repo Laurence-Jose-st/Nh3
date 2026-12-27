@@ -1,1 +1,30 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Design tokens from the Figma file "Sample Nh3 Website". Change a value here to change it everywhere. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-canvas: #f8faf9;
+  --color-ink: #132a27;
+  --color-muted: #526762;
+  --color-line: #dfe8e4;
+
+  --color-brand: #0f766e;
+  --color-brand-dark: #0b5f58;
+
+  --color-danger-border: #d76861;
+  --color-danger-bg: #fcebe9;
+  --color-danger-title: #a13630;
+  --color-danger-text: #8c342e;
+
+  --color-panel: #103b35;
+  --color-panel-pill: #20544a;
+  --color-mint: #70e4c1;
+  --color-mint-dot: #91eacf;
+  --color-mint-text: #d7f8ee;
+  --color-hero-sub: #b8dcd3;
+  --color-hero-label: #c9ede4;
+
+  --shadow-card: 0 6px 18px rgb(19 42 39 / 0.07);
+}
