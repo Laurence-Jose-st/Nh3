@@ -39,7 +39,7 @@ export function axisTicks(fromMs, toMs, count = 4) {
 
 export function formatTick(ms, rangeKey) {
   const date = new Date(ms);
-  if (rangeKey === '7d') return date.toLocaleDateString([], { weekday: 'short', day: 'numeric' });
+  if (rangeKey === '7d') return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
@@ -49,6 +49,7 @@ export function formatTooltipTime(ms) {
 
 // 900 -> "15 minutes", 3600 -> "hour"
 export function bucketLabel(seconds) {
+  if (seconds >= 86400) return seconds === 86400 ? 'day' : `${seconds / 86400} days`;
   if (seconds >= 3600) return seconds === 3600 ? 'hour' : `${seconds / 3600} hours`;
   const minutes = seconds / 60;
   return minutes === 1 ? 'minute' : `${minutes} minutes`;
