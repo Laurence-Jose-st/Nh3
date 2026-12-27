@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
-import Field from '../components/Field';
-import Alert from '../components/Alert';
+import AuthField from '../components/AuthField';
+import AuthAlert from '../components/AuthAlert';
+import { authButton } from '../components/authStyles';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/useAuth';
+
+const ERROR_ID = 'change-password-error';
 
 export default function ChangePassword() {
   const { user, clearSession } = useAuth();
@@ -28,14 +31,14 @@ export default function ChangePassword() {
         method: 'POST',
         body: { currentPassword, newPassword },
       });
-      // The backend ends every session, so log in again with the new password
+      // The backend ends every session, so sign in again with the new password
       clearSession();
       navigate('/login', {
         replace: true,
-        state: { message: 'Password changed. Please log in with your new password.' },
+        state: { message: 'Password changed. Please sign in with your new password.' },
       });
     } catch (err) {
-      setError(err.message);
+      setError(err.status ? err.message : 'We couldn’t reach the server. Check your connection and try again.');
       setSubmitting(false);
     }
   }
@@ -49,41 +52,39 @@ export default function ChangePassword() {
           : 'Choose a new password for your account.'
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {error && <Alert>{error}</Alert>}
-        <Field
+      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+        <AuthField
           label="Current password"
           id="current"
           type="password"
           autoComplete="current-password"
           value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          required
+          onChange={(event) => setCurrentPassword(event.target.value)}
         />
-        <Field
+        <AuthField
           label="New password"
           id="new"
           type="password"
           autoComplete="new-password"
           hint="At least 8 characters"
           value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          required
+          onChange={(event) => setNewPassword(event.target.value)}
         />
-        <Field
+        <AuthField
           label="Confirm new password"
           id="confirm"
           type="password"
           autoComplete="new-password"
+          describedBy={error ? ERROR_ID : undefined}
           value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          required
+          onChange={(event) => setConfirm(event.target.value)}
         />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        {error && (
+          <AuthAlert id={ERROR_ID} title="Couldn’t change your password">
+            {error}
+          </AuthAlert>
+        )}
+        <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Saving...' : 'Change password'}
         </button>
       </form>

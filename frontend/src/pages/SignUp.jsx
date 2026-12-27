@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
-import Field from '../components/Field';
-import Alert from '../components/Alert';
+import AuthField from '../components/AuthField';
+import AuthAlert from '../components/AuthAlert';
+import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,30}$/;
+const ERROR_ID = 'signup-error';
 
 export default function SignUp() {
   const { signup } = useAuth();
@@ -31,10 +33,10 @@ export default function SignUp() {
 
     setSubmitting(true);
     try {
-      // Creates the account, logs in, and the route guard moves the user on
+      // Creates the account, signs in, and the route guard moves the user on
       await signup(username.trim(), password);
     } catch (err) {
-      setError(err.message);
+      setError(err.status ? err.message : 'We couldn’t reach the server. Check your connection and try again.');
       setSubmitting(false);
     }
   }
@@ -46,47 +48,47 @@ export default function SignUp() {
       footer={
         <>
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-teal-700 hover:underline">
-            Log in
+          <Link to="/login" className={authLink}>
+            Sign in
           </Link>
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {error && <Alert>{error}</Alert>}
-        <Field
+      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+        <AuthField
           label="Username"
           id="username"
           autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
           hint="3 to 30 characters: letters, numbers, or underscores"
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          required
+          onChange={(event) => setUsername(event.target.value)}
         />
-        <Field
+        <AuthField
           label="Password"
           id="password"
           type="password"
           autoComplete="new-password"
           hint="At least 8 characters"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
+          onChange={(event) => setPassword(event.target.value)}
         />
-        <Field
+        <AuthField
           label="Confirm password"
           id="confirm"
           type="password"
           autoComplete="new-password"
+          describedBy={error ? ERROR_ID : undefined}
           value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          required
+          onChange={(event) => setConfirm(event.target.value)}
         />
-        <button
-          type="submit"
-          disabled={submitting}
-          className="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        {error && (
+          <AuthAlert id={ERROR_ID} title="Couldn’t create your account">
+            {error}
+          </AuthAlert>
+        )}
+        <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Creating account...' : 'Create account'}
         </button>
       </form>
