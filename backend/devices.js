@@ -7,7 +7,7 @@ const { requireAuth, requireRole } = require('./auth');
 // A device counts as online if its last reading arrived within this many seconds.
 const ONLINE_WINDOW_SECONDS = Number(process.env.ONLINE_WINDOW_SECONDS) || 120;
 // Sensors that every device must report to pass the setup check.
-const EXPECTED_SENSORS = (process.env.EXPECTED_SENSORS || 'temp,ph,ammonia')
+const EXPECTED_SENSORS = (process.env.EXPECTED_SENSORS || 'temp,ph,ammonia,humidity,chlorine')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
