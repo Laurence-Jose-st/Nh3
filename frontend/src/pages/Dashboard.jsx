@@ -7,7 +7,8 @@ import SensorCard from '../components/SensorCard';
 import DeviceSelect from '../components/DeviceSelect';
 import TrendChart from '../components/TrendChart';
 import AlertsPanel from '../components/AlertsPanel';
-import Alert from '../components/Alert';
+import Message from '../components/Message';
+import { CardSkeleton, Loading, ReadingsSkeleton } from '../components/Skeleton';
 import { api } from '../lib/api';
 import { formatClock } from '../lib/format';
 import { orderedSensorKeys } from '../lib/sensors';
@@ -63,9 +64,9 @@ function DeviceView({ device, picker }) {
       {picker}
       <DeviceCard device={device} online={online} lastSeen={lastSeen} now={now} />
 
-      {error && !data && <Alert>{error}</Alert>}
-      {error && data && <Alert type="warning">Cannot reach the server. Showing the last values received. Retrying...</Alert>}
-      {!error && !data && <p className="text-muted">Loading readings...</p>}
+      {error && !data && <Message>{error}</Message>}
+      {error && data && <Message type="warning">Cannot reach the server. Showing the last values received. Retrying...</Message>}
+      {!error && !data && <ReadingsSkeleton />}
 
       {data && keys.length === 0 && (
         <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center">
@@ -76,7 +77,7 @@ function DeviceView({ device, picker }) {
 
       {data && keys.length > 0 && (
         <>
-          {!online && <Alert type="warning">This device is offline. Showing the last known values.</Alert>}
+          {!online && <Message type="warning">This device is offline. Showing the last known values.</Message>}
           {/* One grid, reordered with "order": on a phone an open alert comes first;
               from lg up it is readings, then the chart next to the alerts. */}
           <div className="grid gap-6 lg:grid-cols-3">
@@ -180,8 +181,8 @@ export default function Dashboard() {
         ) : (
           <div className="space-y-6">
             <PageHeading />
-            {error && !devices && <Alert>{error}</Alert>}
-            {!error && devices === null && <p className="text-muted">Loading your devices...</p>}
+            {error && !devices && <Message>{error}</Message>}
+            {!error && devices === null && <Loading label="Loading your devices"><CardSkeleton lines={2} /></Loading>}
             {devices && devices.length === 0 && (
               <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center sm:p-10">
                 <h2 className="text-lg font-semibold text-ink">No device linked</h2>

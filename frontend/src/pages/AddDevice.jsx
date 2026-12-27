@@ -4,7 +4,7 @@ import AppHeader from '../components/AppHeader';
 import Stepper from '../components/Stepper';
 import CheckList, { PENDING_CHECKS } from '../components/CheckList';
 import Field from '../components/Field';
-import Alert from '../components/Alert';
+import Message from '../components/Message';
 import { api } from '../lib/api';
 import { DEVICE_CODE_RE } from '../lib/format';
 
@@ -55,7 +55,7 @@ export default function AddDevice() {
                 <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Connect your device</h1>
                 <p className="mt-1 text-sm text-slate-600">Find the code on your device label.</p>
               </div>
-              {error && <Alert>{error}</Alert>}
+              {error && <Message>{error}</Message>}
               <Field
                 label="Device code"
                 id="deviceCode"

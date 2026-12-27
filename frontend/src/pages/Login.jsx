@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
-import AuthAlert from '../components/AuthAlert';
+import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
 
@@ -60,7 +60,7 @@ export default function Login() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
-        {notice && <AuthAlert type="info">{notice}</AuthAlert>}
+        {notice && <Message type="info">{notice}</Message>}
         <AuthField
           label="Username"
           id="username"
@@ -81,9 +81,9 @@ export default function Login() {
           onChange={(event) => setPassword(event.target.value)}
         />
         {error && (
-          <AuthAlert id={ERROR_ID} title={error.title}>
+          <Message id={ERROR_ID} title={error.title}>
             {error.message}
-          </AuthAlert>
+          </Message>
         )}
         <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Signing in...' : 'Sign in'}

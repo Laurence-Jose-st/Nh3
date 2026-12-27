@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
-import AuthAlert from '../components/AuthAlert';
+import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
 
@@ -84,9 +84,9 @@ export default function SignUp() {
           onChange={(event) => setConfirm(event.target.value)}
         />
         {error && (
-          <AuthAlert id={ERROR_ID} title="Couldn’t create your account">
+          <Message id={ERROR_ID} title="Couldn’t create your account">
             {error}
-          </AuthAlert>
+          </Message>
         )}
         <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Creating account...' : 'Create account'}

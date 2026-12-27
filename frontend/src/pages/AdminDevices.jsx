@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import AppHeader from '../components/AppHeader';
 import StatusBadge from '../components/StatusBadge';
 import Field from '../components/Field';
-import Alert from '../components/Alert';
+import Message from '../components/Message';
+import { CardSkeleton, Loading } from '../components/Skeleton';
 import { api } from '../lib/api';
 import { DEVICE_CODE_RE, timeAgo } from '../lib/format';
 
@@ -92,8 +93,8 @@ export default function AdminDevices() {
             Register a device code
           </h2>
           <form onSubmit={handleRegister} className="mt-4 space-y-4 sm:max-w-md" noValidate>
-            {formError && <Alert>{formError}</Alert>}
-            {notice && <Alert type="info">{notice}</Alert>}
+            {formError && <Message>{formError}</Message>}
+            {notice && <Message type="success">{notice}</Message>}
             <Field
               label="Device code"
               id="adminDeviceCode"
@@ -129,9 +130,15 @@ export default function AdminDevices() {
             All devices
           </h2>
           <div className="mt-4">
-            {loadError && <Alert>{loadError}</Alert>}
-            {actionError && <Alert>{actionError}</Alert>}
-            {!loadError && devices === null && <p className="text-slate-500">Loading devices...</p>}
+            {loadError && <Message>{loadError}</Message>}
+            {actionError && <Message>{actionError}</Message>}
+            {!loadError && devices === null && (
+              <Loading label="Loading devices" className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[0, 1, 2].map((i) => (
+                  <CardSkeleton key={i} lines={2} />
+                ))}
+              </Loading>
+            )}
             {devices && devices.length === 0 && <p className="text-slate-600">No devices registered yet.</p>}
 
             {devices && devices.length > 0 && (

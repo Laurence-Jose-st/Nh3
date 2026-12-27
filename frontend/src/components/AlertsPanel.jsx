@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import Message from './Message';
+import { AlertsSkeleton } from './Skeleton';
 import Icon from './Icon';
 import StatusChip from './StatusChip';
 import { formatValue, sensorInfo } from '../lib/sensors';
@@ -69,8 +71,8 @@ export default function AlertsPanel({ deviceCode, data, error, hasLimits, limits
       <p className="mt-1 text-sm text-muted">Latest threshold events for this device.</p>
 
       <div className="mt-4">
-        {error && !data && <p className="text-sm text-crit-text">{error}</p>}
-        {!error && !data && <p className="text-sm text-muted">Loading alerts...</p>}
+        {error && !data && <Message>{error}</Message>}
+        {!error && !data && <AlertsSkeleton />}
 
         {data && data.alerts.length === 0 && (
           <p className="text-sm text-muted">
