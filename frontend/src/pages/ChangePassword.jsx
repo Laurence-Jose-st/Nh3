@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
-import AuthAlert from '../components/AuthAlert';
+import Message from '../components/Message';
 import { authButton } from '../components/authStyles';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/useAuth';
@@ -80,9 +80,9 @@ export default function ChangePassword() {
           onChange={(event) => setConfirm(event.target.value)}
         />
         {error && (
-          <AuthAlert id={ERROR_ID} title="Couldn’t change your password">
+          <Message id={ERROR_ID} title="Couldn’t change your password">
             {error}
-          </AuthAlert>
+          </Message>
         )}
         <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Saving...' : 'Change password'}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import Alert from './Alert';
+import Message from './Message';
+import { ChartSkeleton } from './Skeleton';
 import SeriesChart from './SeriesChart';
 import { useSeries } from '../hooks/useSeries';
 import { sensorInfo } from '../lib/sensors';
@@ -79,9 +80,9 @@ export default function TrendChart({ deviceCode, sensorKeys, limits = {}, classN
       )}
 
       <div className="mt-4">
-        {error && !data && <Alert>{error}</Alert>}
-        {error && data && <Alert type="warning">Cannot refresh the chart. Showing the last data received.</Alert>}
-        {loading && !error && <p className="py-10 text-center text-muted">Loading chart...</p>}
+        {error && !data && <Message>{error}</Message>}
+        {error && data && <Message type="warning">Cannot refresh the chart. Showing the last data received.</Message>}
+        {loading && !error && <ChartSkeleton />}
 
         {data && !hasData && (
           <p className="rounded-lg border border-dashed border-line py-10 text-center text-muted">

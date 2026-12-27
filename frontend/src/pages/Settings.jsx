@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
 import Field from '../components/Field';
-import Alert from '../components/Alert';
+import Message from '../components/Message';
+import { CardSkeleton, FieldRowsSkeleton, Loading } from '../components/Skeleton';
 import Icon, { sensorIconName } from '../components/Icon';
 import PageHeading from '../components/PageHeading';
 import StatusBadge from '../components/StatusBadge';
@@ -121,7 +122,7 @@ function ThresholdsCard({ device, deviceCode }) {
       return next;
     });
     setRowErrors(failed);
-    if (Object.keys(failed).length === 0) setMessage({ type: 'info', text: 'Thresholds saved.' });
+    if (Object.keys(failed).length === 0) setMessage({ type: 'success', text: 'Thresholds saved.' });
     else setMessage({ type: 'error', text: `${Object.keys(failed).length} of ${todo.length} could not be saved. The others were saved.` });
   }
 
@@ -133,12 +134,12 @@ function ThresholdsCard({ device, deviceCode }) {
       <p className="mt-1 text-sm text-muted">Set the acceptable range for each sensor on {device.name || deviceCode}.</p>
 
       {!loaded ? (
-        <p className="mt-6 text-muted">Loading limits...</p>
+        <FieldRowsSkeleton />
       ) : (
         <form onSubmit={saveAll} noValidate className="mt-5">
           {loadError && (
             <div className="mb-4">
-              <Alert type="warning">Could not load the saved limits. {loadError}</Alert>
+              <Message type="warning">Could not load the saved limits. {loadError}</Message>
             </div>
           )}
 
@@ -207,7 +208,7 @@ function ThresholdsCard({ device, deviceCode }) {
 
           {message && (
             <div className="mt-4">
-              <Alert type={message.type}>{message.text}</Alert>
+              <Message type={message.type}>{message.text}</Message>
             </div>
           )}
 
@@ -349,8 +350,13 @@ export default function Settings() {
         </PageHeading>
 
         <div className="mt-6 space-y-6">
-          {error && !devices && <Alert>{error}</Alert>}
-          {!error && devices === null && <p className="text-muted">Loading your devices...</p>}
+          {error && !devices && <Message>{error}</Message>}
+          {!error && devices === null && (
+            <Loading label="Loading your devices" className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <CardSkeleton lines={4} />
+              <CardSkeleton lines={2} />
+            </Loading>
+          )}
 
           {devices && devices.length === 0 && (
             <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center sm:p-10">

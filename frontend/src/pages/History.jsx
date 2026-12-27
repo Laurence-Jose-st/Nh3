@@ -4,7 +4,8 @@ import AppHeader from '../components/AppHeader';
 import DeviceSelect from '../components/DeviceSelect';
 import SelectField from '../components/SelectField';
 import Field from '../components/Field';
-import Alert from '../components/Alert';
+import Message from '../components/Message';
+import { CardSkeleton, Loading, TableSkeleton } from '../components/Skeleton';
 import Pager from '../components/Pager';
 import PageHeading from '../components/PageHeading';
 import HistoryChart from '../components/HistoryChart';
@@ -93,7 +94,7 @@ function HistoryBody({ device, picker, sensorKeys }) {
           {exporting ? 'Exporting...' : 'Export CSV'}
         </button>
       </PageHeading>
-      {exportError && <Alert>{exportError}</Alert>}
+      {exportError && <Message>{exportError}</Message>}
 
       {picker}
 
@@ -118,7 +119,7 @@ function HistoryBody({ device, picker, sensorKeys }) {
         </div>
         {filterError && (
           <div className="mt-4">
-            <Alert>{filterError}</Alert>
+            <Message>{filterError}</Message>
           </div>
         )}
       </section>
@@ -141,10 +142,10 @@ function HistoryBody({ device, picker, sensorKeys }) {
 
         {error && (
           <div className="px-4 pb-4 sm:px-6">
-            <Alert>{error}</Alert>
+            <Message>{error}</Message>
           </div>
         )}
-        {loading && !error && <p className="px-4 pb-6 text-sm text-muted sm:px-6">Loading readings...</p>}
+        {loading && !error && <TableSkeleton />}
 
         {data && data.total === 0 && (
           <p className="border-t border-line py-10 text-center text-muted">No readings match these filters.</p>
@@ -225,7 +226,11 @@ function DeviceHistory({ device, picker }) {
   if (sensorKeys === null) {
     return (
       <div className="space-y-6">
-        <PageHeading eyebrow="Monitoring / Historical data" title="History" subtitle="Loading..." />
+        <PageHeading eyebrow="Monitoring / Historical data" title="History" subtitle={`Explore past readings for ${device.name || device.deviceCode}.`} />
+        <Loading label="Loading history" className="space-y-6">
+          <CardSkeleton lines={1} />
+          <CardSkeleton lines={4} />
+        </Loading>
       </div>
     );
   }
@@ -274,8 +279,8 @@ export default function History() {
         ) : (
           <div className="space-y-6">
             <PageHeading eyebrow="Monitoring / Historical data" title="History" subtitle="Explore past readings." />
-            {error && !devices && <Alert>{error}</Alert>}
-            {!error && devices === null && <p className="text-muted">Loading your devices...</p>}
+            {error && !devices && <Message>{error}</Message>}
+            {!error && devices === null && <Loading label="Loading your devices"><CardSkeleton lines={2} /></Loading>}
             {devices && devices.length === 0 && (
               <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center sm:p-10">
                 <h2 className="text-lg font-semibold text-ink">No device linked</h2>

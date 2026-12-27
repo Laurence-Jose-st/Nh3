@@ -13,6 +13,18 @@ export class ApiError extends Error {
   }
 }
 
+export const OFFLINE_MESSAGE = 'Cannot reach the server. Check your connection and try again.';
+
+// fetch() throws a bare TypeError ("Failed to fetch") when the server cannot be reached.
+// This turns it into an ApiError with status 0, so every page shows a readable message.
+async function request(url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new ApiError(OFFLINE_MESSAGE, 0);
+  }
+}
+
 export function setAccessToken(token) {
   accessToken = token;
 }
@@ -39,7 +51,7 @@ async function readJson(res) {
 export function refreshSession() {
   if (!refreshPromise) {
     refreshPromise = (async () => {
-      const res = await fetch(`${API_URL}/api/auth/refresh`, {
+      const res = await request(`${API_URL}/api/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
         headers: { 'X-Requested-With': 'fetch' },
@@ -61,7 +73,7 @@ export function refreshSession() {
 // Sends the request; if the token is missing or expired, renews it once and retries.
 async function sendWithRetry(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
   const send = () =>
-    fetch(`${API_URL}${path}`, {
+    request(`${API_URL}${path}`, {
       method,
       credentials: 'include',
       headers: {
@@ -76,7 +88,9 @@ async function sendWithRetry(path, { method = 'GET', body, auth = true, headers 
   if (res.status === 401 && auth) {
     try {
       await refreshSession();
-    } catch {
+    } catch (err) {
+      // The server being unreachable is not the same as an expired session: keep the user signed in
+      if (err.status === 0) throw err;
       expiredListeners.forEach((callback) => callback());
       throw new ApiError('Your session expired. Please log in again.', 401);
     }

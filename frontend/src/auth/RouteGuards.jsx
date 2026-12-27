@@ -1,12 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import { PageSkeleton } from '../components/Skeleton';
 import { useAuth } from './useAuth';
 
 function LoadingScreen() {
-  return (
-    <div className="flex min-h-dvh items-center justify-center bg-slate-50 text-slate-500">
-      Loading...
-    </div>
-  );
+  return <PageSkeleton />;
 }
 
 // Pages that need a logged-in user

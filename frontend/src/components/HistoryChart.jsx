@@ -1,4 +1,5 @@
-import Alert from './Alert';
+import Message from './Message';
+import { ChartSkeleton } from './Skeleton';
 import SeriesChart from './SeriesChart';
 import { useRangeSeries } from '../hooks/useRangeSeries';
 import { sensorInfo } from '../lib/sensors';
@@ -40,8 +41,8 @@ export default function HistoryChart({ deviceCode, sensor, from, to, limit }) {
       </p>
 
       <div className="mt-4">
-        {error && <Alert>{error}</Alert>}
-        {loading && !error && <p className="py-10 text-center text-muted">Loading chart...</p>}
+        {error && <Message>{error}</Message>}
+        {loading && !error && <ChartSkeleton />}
         {data && !hasData && (
           <p className="rounded-lg border border-dashed border-line py-10 text-center text-muted">
             No readings in this period.
