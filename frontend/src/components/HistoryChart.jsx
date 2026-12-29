@@ -1,3 +1,4 @@
+import FilterMenu from './FilterMenu';
 import Message from './Message';
 import { ChartSkeleton } from './Skeleton';
 import SeriesChart from './SeriesChart';
@@ -16,29 +17,34 @@ function rangeText(from, to) {
   return `Up to ${day(to)}, ${year(to)}`;
 }
 
-function overviewText(bucketSeconds) {
-  if (bucketSeconds >= 86400) return 'Daily overview';
-  if (bucketSeconds === 3600) return 'Hourly overview';
-  if (bucketSeconds > 3600) return `${bucketSeconds / 3600}-hour overview`;
-  return `${bucketSeconds / 60}-minute overview`;
-}
-
 // Trend of one sensor over the days picked on the History page. limit = { min, max } of that sensor.
-export default function HistoryChart({ deviceCode, sensor, from, to, limit }) {
+export default function HistoryChart({ deviceCode, sensor, sensorKeys = [], onSensorChange, from, to, limit }) {
   const { data, error, loading } = useRangeSeries(deviceCode, sensor, from, to);
   const info = sensorInfo(sensor);
   const hasData = Boolean(data) && data.points.length > 0;
   const spanDays = data ? (new Date(data.to) - new Date(data.from)) / 86400000 : 0;
 
   return (
-    <section aria-labelledby="history-chart-heading" className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6">
-      <h2 id="history-chart-heading" className="text-xl font-bold text-ink">
-        {info.label} trend
-      </h2>
-      <p className="mt-1 text-sm text-muted">
-        {rangeText(from, to)}
-        {data ? ` · ${overviewText(data.bucketSeconds)}` : ''}
-      </p>
+    <section aria-labelledby="history-chart-heading" className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="history-chart-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
+            {info.label} trend
+          </h2>
+          <p className="mt-1.5 text-xs text-muted">
+            {rangeText(from, to)}
+          </p>
+        </div>
+        {sensorKeys.length > 1 && (
+          <FilterMenu
+            label="Choose sensor"
+            menuLabel="Sensor"
+            options={sensorKeys.map((key) => ({ value: key, label: sensorInfo(key).label }))}
+            value={sensor}
+            onChange={onSensorChange}
+          />
+        )}
+      </div>
 
       <div className="mt-4">
         {error && <Message>{error}</Message>}

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import FilterMenu from './FilterMenu';
 import Message from './Message';
 import { ChartSkeleton } from './Skeleton';
 import SeriesChart from './SeriesChart';
@@ -44,8 +45,8 @@ export default function TrendChart({ deviceCode, sensorKeys, limits = {}, classN
       aria-labelledby="trend-heading"
       className={`rounded-[20px] border border-line bg-white p-5 sm:p-6 ${className}`}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-4">
+        <div className="min-w-0 flex-1">
           <h2 id="trend-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
             {info.label} trend
           </h2>
@@ -54,31 +55,23 @@ export default function TrendChart({ deviceCode, sensorKeys, limits = {}, classN
             {info.unit ? ` · ${info.label.toLowerCase()} (${info.unit})` : ''}
           </p>
         </div>
+        {sensorKeys.length > 1 && (
+          <FilterMenu
+            label="Choose sensor"
+            menuLabel="Sensor"
+            options={sensorKeys.map((key) => ({ value: key, label: sensorInfo(key).label }))}
+            value={sensor}
+            onChange={setPicked}
+          />
+        )}
         <Segmented
           label="Time range"
           value={range}
           onChange={setRange}
+          className="w-full sm:w-auto"
           options={RANGES.map((option) => ({ key: option.key, text: option.key, name: option.label }))}
         />
       </div>
-
-      {sensorKeys.length > 1 && (
-        <div role="group" aria-label="Sensor" className="mt-4 flex flex-wrap gap-2">
-          {sensorKeys.map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={key === sensor}
-              onClick={() => setPicked(key)}
-              className={`min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand ${
-                key === sensor ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:bg-canvas'
-              }`}
-            >
-              {sensorInfo(key).label}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="mt-4">
         {error && !data && <Message>{error}</Message>}
