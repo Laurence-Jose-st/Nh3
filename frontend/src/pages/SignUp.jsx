@@ -5,11 +5,13 @@ import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,30}$/;
 const ERROR_ID = 'signup-error';
 
 export default function SignUp() {
+  usePageTitle('Create account');
   const { signup } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');

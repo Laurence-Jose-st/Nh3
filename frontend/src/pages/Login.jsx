@@ -5,10 +5,12 @@ import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const ERROR_ID = 'login-error';
 
 export default function Login() {
+  usePageTitle('Sign in');
   const { login } = useAuth();
   const location = useLocation();
   const [username, setUsername] = useState('');

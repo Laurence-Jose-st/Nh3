@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import BrandMark from './BrandMark';
+import { APP_NAME } from '../config';
 import UserMenu from './UserMenu';
 
 const TABS = [
@@ -10,7 +11,7 @@ const TABS = [
 
 const tab = ({ isActive }) =>
   `flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand ${
-    isActive ? 'bg-ok-bg text-brand' : 'text-muted hover:text-ink'
+    isActive ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:text-ink'
   }`;
 
 // Mobile-first: logo and account menu on the first row, the three tabs full width on a second row.
@@ -21,7 +22,7 @@ export default function AppHeader() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 sm:px-6 md:flex-nowrap md:py-3 lg:px-8">
         <Link
           to="/dashboard"
-          aria-label="Nh3 Sense, go to the Dashboard"
+          aria-label={`${APP_NAME}, go to the Dashboard`}
           className="order-1 flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-brand"
         >
           <BrandMark />

@@ -1,15 +1,14 @@
 import { APP_NAME } from '../config';
+import { LogoMark, Wordmark } from './Logo';
 
-// Logo tile (teal square with a white pulse line) and the app name
+// The amoNHa logo: the smiling drop on a blue tile, then the name
 export default function BrandMark() {
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-brand" aria-hidden="true">
-        <svg viewBox="0 0 32 32" className="h-8 w-8" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 16H12L15.3 10.5L17.5 21.5L20 16H24" />
-        </svg>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand" aria-hidden="true">
+        <LogoMark className="h-6 w-auto" />
       </span>
-      <span className="text-[17px] font-bold tracking-tight text-ink">{APP_NAME}</span>
+      <Wordmark label={APP_NAME} className="h-[17px] w-auto text-brand-dark" />
     </div>
   );
 }

@@ -7,13 +7,16 @@ import Field from '../components/Field';
 import Message from '../components/Message';
 import { api } from '../lib/api';
 import { DEVICE_CODE_RE } from '../lib/format';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const PRIMARY =
-  'flex min-h-11 w-full items-center justify-center rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60';
+  'flex h-[46px] w-full items-center justify-center rounded-[9px] bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60';
 const SECONDARY =
-  'flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 px-4 py-3 text-base font-medium text-slate-700 hover:bg-slate-100';
+  'flex h-[46px] w-full items-center justify-center rounded-[9px] border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+const LINK = 'flex min-h-11 items-center justify-center text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 export default function AddDevice() {
+  usePageTitle('Add device');
   const [phase, setPhase] = useState('enter'); // enter | checking | failed | done
   const [code, setCode] = useState('');
   const [result, setResult] = useState(null);
@@ -43,17 +46,17 @@ export default function AddDevice() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-canvas">
       <AppHeader />
       <main className="mx-auto max-w-md px-4 py-6 sm:py-10">
-        <div className="rounded-2xl bg-white p-6 shadow-lg sm:p-8">
+        <div className="rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
           <Stepper current={step} />
 
           {phase === 'enter' && (
             <form onSubmit={runChecks} className="mt-6 space-y-4" noValidate>
               <div>
-                <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Connect your device</h1>
-                <p className="mt-1 text-sm text-slate-600">Find the code on your device label.</p>
+                <h1 className="text-xl font-bold text-ink sm:text-2xl">Connect your device</h1>
+                <p className="mt-1 text-sm text-muted">Find the code on your device label.</p>
               </div>
               {error && <Message>{error}</Message>}
               <Field
@@ -71,7 +74,7 @@ export default function AddDevice() {
               <button type="submit" disabled={!code.trim()} className={PRIMARY}>
                 Check device
               </button>
-              <Link to="/dashboard" className="flex min-h-11 items-center justify-center text-sm font-medium text-teal-700 hover:underline">
+              <Link to="/dashboard" className={LINK}>
                 Skip for now
               </Link>
             </form>
@@ -80,8 +83,8 @@ export default function AddDevice() {
           {phase === 'checking' && (
             <div className="mt-6 space-y-4">
               <div>
-                <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Checking {code}</h1>
-                <p className="mt-1 text-sm text-slate-600">This only takes a moment.</p>
+                <h1 className="text-xl font-bold text-ink sm:text-2xl">Checking {code}</h1>
+                <p className="mt-1 text-sm text-muted">This only takes a moment.</p>
               </div>
               <div aria-live="polite">
                 <CheckList checks={PENDING_CHECKS} />
@@ -92,8 +95,8 @@ export default function AddDevice() {
           {phase === 'failed' && result && (
             <div className="mt-6 space-y-4">
               <div>
-                <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">We could not connect {result.deviceCode}</h1>
-                <p className="mt-1 text-sm text-slate-600">Fix the problems below, then try again.</p>
+                <h1 className="text-xl font-bold text-ink sm:text-2xl">We could not connect {result.deviceCode}</h1>
+                <p className="mt-1 text-sm text-muted">Fix the problems below, then try again.</p>
               </div>
               <CheckList checks={result.checks} />
               <button type="button" onClick={runChecks} className={PRIMARY}>
@@ -102,7 +105,7 @@ export default function AddDevice() {
               <button type="button" onClick={() => setPhase('enter')} className={SECONDARY}>
                 Change code
               </button>
-              <Link to="/dashboard" className="flex min-h-11 items-center justify-center text-sm font-medium text-teal-700 hover:underline">
+              <Link to="/dashboard" className={LINK}>
                 Skip for now
               </Link>
             </div>
@@ -111,8 +114,8 @@ export default function AddDevice() {
           {phase === 'done' && result && (
             <div className="mt-6 space-y-4">
               <div>
-                <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Device {result.deviceCode} is connected</h1>
-                <p className="mt-1 text-sm text-slate-600">It is now linked to your account.</p>
+                <h1 className="text-xl font-bold text-ink sm:text-2xl">Device {result.deviceCode} is connected</h1>
+                <p className="mt-1 text-sm text-muted">It is now linked to your account.</p>
               </div>
               <CheckList checks={result.checks} />
               <Link to="/dashboard" className={PRIMARY}>

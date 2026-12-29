@@ -1,30 +1,30 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 
-/* Design tokens from the Figma file "Sample Nh3 Website". Change a value here to change it everywhere. */
+/* Design tokens. The blue, yellow and white come from the amoNHa logo ("Sunny pool"). Change a value here to change it everywhere. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  --color-canvas: #f8faf9;
-  --color-ink: #132a27;
-  --color-muted: #526762;
-  --color-line: #dfe8e4;
+  --color-canvas: #f6f9fe;
+  --color-ink: #0f2342;
+  --color-muted: #51607a;
+  --color-line: #dde6f3;
 
-  --color-brand: #0f766e;
-  --color-brand-dark: #0b5f58;
+  --color-brand: #1e6fe0;
+  --color-brand-dark: #1558ba;
+  --color-brand-soft: #e7f0fd; /* light tint behind brand-coloured items */
+  --color-brand-ink: #124c9e; /* text on brand-soft */
+  --color-sun: #ffd93d; /* the logo yellow: logo and sign in panel only, so it is not mistaken for a warning */
 
   --color-danger-border: #d76861;
   --color-danger-bg: #fcebe9;
   --color-danger-title: #a13630;
   --color-danger-text: #8c342e;
 
-  --color-panel: #103b35;
-  --color-panel-pill: #20544a;
-  --color-mint: #70e4c1;
-  --color-mint-dot: #91eacf;
-  --color-mint-text: #d7f8ee;
-  --color-hero-sub: #b8dcd3;
-  --color-hero-label: #c9ede4;
+  --color-panel: #1558ba;
+  --color-panel-pill: #2b6fd6;
+  --color-hero-sub: #d6e5fb;
+  --color-hero-label: #d6e5fb;
 
   --color-ok-bg: #e3f3ee;
   --color-ok-text: #14574f;
@@ -34,5 +34,5 @@
   --color-crit-bg: #fbe4e1;
   --color-crit-text: #a13630;
 
-  --shadow-card: 0 6px 18px rgb(19 42 39 / 0.07);
+  --shadow-card: 0 6px 18px rgb(15 35 66 / 0.07);
 }

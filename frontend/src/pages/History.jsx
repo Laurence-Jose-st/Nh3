@@ -18,6 +18,7 @@ import { formatValue, orderedSensorKeys, sensorInfo } from '../lib/sensors';
 import { sensorStatus } from '../lib/limits';
 import { useHistory } from '../hooks/useHistory';
 import { useLimits } from '../hooks/useLimits';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const BUTTON =
   'flex min-h-11 items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60';
@@ -238,6 +239,7 @@ function DeviceHistory({ device, picker }) {
 }
 
 export default function History() {
+  usePageTitle('History');
   const [searchParams, setSearchParams] = useSearchParams();
   const [devices, setDevices] = useState(null); // null while loading
   const [error, setError] = useState('');

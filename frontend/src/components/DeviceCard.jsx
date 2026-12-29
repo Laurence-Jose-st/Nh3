@@ -9,7 +9,7 @@ function subtitle(device) {
 
 export default function DeviceCard({ device, online, lastSeen, now }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-ok-bg/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-brand-soft/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-brand">
           <Icon name="device" className="h-5 w-5" />

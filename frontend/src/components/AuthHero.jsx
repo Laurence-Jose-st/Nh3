@@ -14,8 +14,8 @@ export default function AuthHero() {
         }}
       />
 
-      <span className="absolute left-14 top-[58px] inline-flex items-center gap-2 rounded-full bg-panel-pill px-3 py-[7px] text-[10px] font-bold uppercase tracking-[0.05em] text-mint-text">
-        <span className="h-[7px] w-[7px] rounded-full bg-mint-dot" />
+      <span className="absolute left-14 top-[58px] inline-flex items-center gap-2 rounded-full bg-panel-pill px-3 py-[7px] text-[10px] font-bold uppercase tracking-[0.05em] text-white">
+        <span className="h-[7px] w-[7px] rounded-full bg-sun" />
         Live device telemetry
       </span>
 
@@ -25,7 +25,7 @@ export default function AuthHero() {
           <br />
           in the field.
         </p>
-        <p className="mt-4 max-w-[680px] text-base text-hero-sub">
+        <p className="mt-4 max-w-[520px] text-base text-hero-sub">
           Monitor readings in real time, spot trends, and catch out-of-range values from anywhere.
         </p>
       </div>
@@ -33,17 +33,17 @@ export default function AuthHero() {
       <svg className="absolute inset-x-0 bottom-[25%] h-auto w-full" viewBox="0 0 790 390" fill="none">
         <defs>
           <linearGradient id="hero-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#70e4c1" stopOpacity="0.18" />
-            <stop offset="1" stopColor="#70e4c1" stopOpacity="0.05" />
+            <stop offset="0" stopColor="#ffffff" stopOpacity="0.16" />
+            <stop offset="1" stopColor="#ffffff" stopOpacity="0.02" />
           </linearGradient>
         </defs>
         <path d={`${MAIN_LINE} L790 390 L0 390 Z`} fill="url(#hero-area)" />
-        <path d={DASHED_LINE} stroke="#80c7b6" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="5 6" />
-        <path d={MAIN_LINE} stroke="#70e4c1" strokeWidth="3" strokeLinecap="round" />
-        <line x1="584" y1="147" x2="584" y2="375" stroke="#6bceb3" strokeOpacity="0.6" strokeDasharray="3 5" />
-        <circle cx="584" cy="147" r="13" fill="#71dfc2" fillOpacity="0.2" />
-        <circle cx="584" cy="147" r="5" fill="#b9fae6" />
-        <circle cx="304" cy="260" r="4" fill="#b9fae6" />
+        <path d={DASHED_LINE} stroke="#bbd3f5" strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray="5 6" />
+        <path d={MAIN_LINE} stroke="#ffd93d" strokeWidth="3" strokeLinecap="round" />
+        <line x1="584" y1="147" x2="584" y2="375" stroke="#bbd3f5" strokeOpacity="0.6" strokeDasharray="3 5" />
+        <circle cx="584" cy="147" r="13" fill="#ffd93d" fillOpacity="0.25" />
+        <circle cx="584" cy="147" r="5" fill="#fff1b8" />
+        <circle cx="304" cy="260" r="4" fill="#fff1b8" />
       </svg>
 
       <ul className="absolute bottom-14 left-14 flex gap-4 text-[11px] font-bold uppercase tracking-[0.06em] text-hero-label">
