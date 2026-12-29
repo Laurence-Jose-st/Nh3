@@ -37,7 +37,8 @@ export default function App() {
         path="/admin/devices"
         element={<RequireAuth><RequireAdmin><AdminDevices /></RequireAdmin></RequireAuth>}
       />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      {/* An address that does not exist goes to /: signed-in users reach the Dashboard from there, visitors see the landing page */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
