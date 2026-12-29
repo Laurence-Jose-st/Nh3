@@ -45,7 +45,11 @@ export default function AddDevice() {
       setResult(data);
       setPhase(data.linked ? 'done' : 'failed');
     } catch (err) {
-      setError(err.message);
+      setError(
+        err.status === 403
+          ? 'Verify your email before adding a device. Use the “Resend email” button above if you need a new link.'
+          : err.message
+      );
       setPhase('enter');
     }
   }

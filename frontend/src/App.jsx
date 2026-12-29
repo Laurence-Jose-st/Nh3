@@ -3,6 +3,9 @@ import { GuestRoute, RequireAdmin, RequireAuth } from './auth/RouteGuards';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import SignUp from './pages/SignUp';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
 import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AddDevice from './pages/AddDevice';
@@ -27,6 +30,10 @@ export default function App() {
       <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
       {/* New users go straight to device setup after signing up */}
       <Route path="/signup" element={<GuestRoute redirectTo="/add-device"><SignUp /></GuestRoute>} />
+      <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
+      {/* The links in emails open these two. They work whether or not the person is signed in here. */}
+      <Route path="/verify-email" element={<VerifyEmail />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
       <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />

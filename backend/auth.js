@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
+const mailer = require('./mailer');
 
 if (!process.env.JWT_SECRET) {
   throw new Error('Missing JWT_SECRET in backend/.env');
@@ -36,8 +37,16 @@ const cookieOptions = {
   maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000,
 };
 
-const USERNAME_RE = /^[a-zA-Z0-9_]{3,30}$/;
-// Used so a login for an unknown username takes as long as a real one.
+// One @, no spaces, a dot in the domain. Real proof is the verification email, so this only catches typos.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const VERIFY_HOURS = 24;
+const RESET_HOURS = 1;
+const RESEND_COOLDOWN_SECONDS = 60;
+// Where the links in emails point. Set APP_URL to the website address (for example https://amonha.vercel.app).
+const APP_URL = (process.env.APP_URL || (process.env.FRONTEND_ORIGIN || '').split(',')[0] || 'http://localhost:5173')
+  .trim()
+  .replace(/\/+$/, '');
+// Used so a login for an unknown email takes as long as a real one.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 
 // ---------- Helpers ----------
@@ -56,18 +65,70 @@ function validPassword(password) {
   );
 }
 
+// Lower case, no spaces around it. Returns '' when it is not a usable address.
+function normalizeEmail(value) {
+  if (typeof value !== 'string') return '';
+  const email = value.trim().toLowerCase();
+  return email.length <= 254 && EMAIL_RE.test(email) ? email : '';
+}
+
 function publicUser(row) {
   return {
     id: String(row.id),
-    username: row.username,
+    email: row.email,
+    emailVerified: Boolean(row.email_verified_at),
     role: row.role,
     mustChangePassword: row.must_change_password,
   };
 }
 
+const USER_COLUMNS = 'id, email, email_verified_at, role, must_change_password';
+
+// ---------- Links sent by email ----------
+// The token is random and shown only inside the email. Only its hash is stored, and each token works once.
+async function createEmailToken(userId, purpose, hours) {
+  // A new link replaces any older unused link of the same kind.
+  await db.query(
+    'update email_tokens set used_at = now() where user_id = $1 and purpose = $2 and used_at is null',
+    [userId, purpose]
+  );
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
+  await db.query(
+    'insert into email_tokens (user_id, purpose, token_hash, expires_at) values ($1, $2, $3, $4)',
+    [userId, purpose, sha256(token), expiresAt.toISOString()]
+  );
+  return token;
+}
+
+// Seconds left before another email of this kind may be sent to this user (0 = allowed now).
+async function cooldownLeft(userId, purpose) {
+  const { rows } = await db.query(
+    `select greatest(0, ceil(extract(epoch from (created_at + make_interval(secs => $3) - now()))))::int as left
+     from email_tokens where user_id = $1 and purpose = $2 order by created_at desc limit 1`,
+    [userId, purpose, RESEND_COOLDOWN_SECONDS]
+  );
+  return rows[0] ? rows[0].left : 0;
+}
+
+async function sendVerification(user) {
+  const token = await createEmailToken(user.id, 'verify', VERIFY_HOURS);
+  await mailer.sendMail(mailer.verifyEmail(user.email, `${APP_URL}/verify-email?token=${token}`));
+}
+
+// Addresses that were just told "you already have an account", so the sign up page cannot be used to spam one inbox.
+const recentlyNotified = new Map();
+function shouldNotify(email) {
+  const now = Date.now();
+  for (const [key, at] of recentlyNotified) if (now - at > RESEND_COOLDOWN_SECONDS * 1000) recentlyNotified.delete(key);
+  if (recentlyNotified.has(email)) return false;
+  recentlyNotified.set(email, now);
+  return true;
+}
+
 function signAccessToken(user) {
   return jwt.sign(
-    { role: user.role, username: user.username },
+    { role: user.role, email: user.email },
     process.env.JWT_SECRET,
     {
       subject: String(user.id),
@@ -115,7 +176,7 @@ function requireAuth(req, res, next) {
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
     });
-    req.user = { id: payload.sub, role: payload.role, username: payload.username };
+    req.user = { id: payload.sub, role: payload.role, email: payload.email };
     next();
   } catch {
     res.status(401).json({ error: 'Invalid or expired token' });
@@ -132,6 +193,24 @@ function requireRole(...roles) {
   };
 }
 
+// Blocks actions that need a real, confirmed email address (for example adding a device).
+// It asks the database every time, so a user who just verified can go on without signing in again.
+async function requireVerified(req, res, next) {
+  try {
+    const { rows } = await db.query('select email_verified_at from users where id = $1', [req.user.id]);
+    if (!rows[0]) return res.status(401).json({ error: 'Account no longer exists' });
+    if (!rows[0].email_verified_at) {
+      return res
+        .status(403)
+        .json({ error: 'Verify your email to do this.', code: 'email_not_verified' });
+    }
+    next();
+  } catch (err) {
+    console.error('Verification check failed:', err.message);
+    res.status(500).json({ error: 'Could not check the account' });
+  }
+}
+
 // ---------- Rate limits ----------
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -146,29 +225,44 @@ const router = express.Router();
 
 router.post('/signup', authLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body || {};
-    if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
-      return res.status(400).json({
-        error: 'Username must be 3 to 30 characters: letters, numbers, or underscores',
-      });
+    const { email: rawEmail, password } = req.body || {};
+    const email = normalizeEmail(rawEmail);
+    if (!email) {
+      return res.status(400).json({ error: 'Enter a valid email address' });
     }
     if (!validPassword(password)) {
       return res.status(400).json({ error: `Password must be ${PASSWORD_RULE}` });
     }
 
+    // Hash first in every case, so a new and an existing address take about the same time.
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    // The reply is the same whether the address is new or taken, so nobody can use this page to find out who has an account.
+    const reply = { ok: true, email, message: 'Check your email to verify your account.' };
+
     // The role is never taken from the request: sign up always creates a normal user.
-    const { rows } = await db.query(
-      `insert into users (username, password_hash, role)
-       values ($1, $2, 'user')
-       returning id, username, role, must_change_password`,
-      [username.toLowerCase(), passwordHash]
-    );
-    res.status(201).json({ user: publicUser(rows[0]) });
-  } catch (err) {
-    if (err.code === '23505') {
-      return res.status(409).json({ error: 'Username is already taken' });
+    let user = null;
+    try {
+      const { rows } = await db.query(
+        `insert into users (email, password_hash, role) values ($1, $2, 'user') returning ${USER_COLUMNS}`,
+        [email, passwordHash]
+      );
+      user = rows[0];
+    } catch (err) {
+      if (err.code !== '23505') throw err;
     }
+
+    try {
+      if (user) {
+        await sendVerification(user);
+      } else if (shouldNotify(email)) {
+        await mailer.sendMail(mailer.alreadyRegisteredEmail(email, `${APP_URL}/login`));
+      }
+    } catch (err) {
+      // The account exists. The person can ask for another email after signing in.
+      console.error('Sending the sign up email failed:', err.message);
+    }
+    res.status(201).json(reply);
+  } catch (err) {
     console.error('Signup failed:', err.message);
     res.status(500).json({ error: 'Could not create the account' });
   }
@@ -176,21 +270,21 @@ router.post('/signup', authLimiter, async (req, res) => {
 
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body || {};
-    if (typeof username !== 'string' || typeof password !== 'string') {
-      return res.status(400).json({ error: 'Username and password are required' });
+    const { email: rawEmail, password } = req.body || {};
+    const email = normalizeEmail(rawEmail);
+    if (!email || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Email and password are required' });
     }
 
     const { rows } = await db.query(
-      `select id, username, password_hash, role, must_change_password
-       from users where username = $1`,
-      [username.toLowerCase()]
+      `select ${USER_COLUMNS}, password_hash from users where lower(email) = $1`,
+      [email]
     );
     const user = rows[0];
     const ok = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
     if (!user || !ok) {
-      // Same message for both cases so usernames cannot be guessed
-      return res.status(401).json({ error: 'Invalid username or password' });
+      // Same message for both cases so email addresses cannot be guessed
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
 
     await issueRefreshToken(res, user.id);
@@ -198,6 +292,137 @@ router.post('/login', authLimiter, async (req, res) => {
   } catch (err) {
     console.error('Login failed:', err.message);
     res.status(500).json({ error: 'Could not log in' });
+  }
+});
+
+// The page opened from the verification email sends the token here.
+// It is a POST, not a link that does the work when opened, so mail scanners that open links cannot use it up.
+router.post('/verify-email', authLimiter, async (req, res) => {
+  try {
+    const token = (req.body || {}).token;
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
+      return res.status(400).json({ error: 'This link is not valid.' });
+    }
+    const { rows } = await db.query(
+      `select t.id, t.user_id, t.used_at, t.expires_at, u.email_verified_at
+       from email_tokens t join users u on u.id = t.user_id
+       where t.token_hash = $1 and t.purpose = 'verify'`,
+      [sha256(token)]
+    );
+    const row = rows[0];
+    if (!row) return res.status(400).json({ error: 'This link is not valid.' });
+    // Opened twice (for example a double click): the address is already confirmed, so say so.
+    if (row.used_at && row.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
+    if (row.used_at || new Date(row.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'This link has expired.' });
+    }
+    const claimed = await db.query(
+      'update email_tokens set used_at = now() where id = $1 and used_at is null returning id',
+      [row.id]
+    );
+    if (claimed.rowCount === 0) return res.json({ ok: true, alreadyVerified: true });
+    await db.query('update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1', [
+      row.user_id,
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Verify email failed:', err.message);
+    res.status(500).json({ error: 'Could not verify the email' });
+  }
+});
+
+router.post('/resend-verification', requireAuth, authLimiter, async (req, res) => {
+  try {
+    const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user.id]);
+    const user = rows[0];
+    if (!user) return res.status(401).json({ error: 'Account no longer exists' });
+    if (user.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
+    if (!user.email) return res.status(400).json({ error: 'This account has no email address.' });
+
+    const wait = await cooldownLeft(user.id, 'verify');
+    if (wait > 0) {
+      return res
+        .status(429)
+        .json({ error: `Please wait ${wait} seconds before asking for another email.`, retryAfterSeconds: wait });
+    }
+    try {
+      await sendVerification(user);
+    } catch (err) {
+      console.error('Sending the verification email failed:', err.message);
+      return res.status(502).json({ error: 'We could not send the email. Please try again later.' });
+    }
+    res.json({ ok: true, retryAfterSeconds: RESEND_COOLDOWN_SECONDS });
+  } catch (err) {
+    console.error('Resend verification failed:', err.message);
+    res.status(500).json({ error: 'Could not send the email' });
+  }
+});
+
+// Always answers the same way, whether or not the address has an account.
+router.post('/forgot-password', authLimiter, async (req, res) => {
+  const reply = { ok: true, message: 'If that email has an account, we sent a link to reset the password.' };
+  try {
+    const email = normalizeEmail((req.body || {}).email);
+    if (!email) return res.status(400).json({ error: 'Enter a valid email address' });
+
+    const { rows } = await db.query(`select ${USER_COLUMNS} from users where lower(email) = $1`, [email]);
+    const user = rows[0];
+    if (user && (await cooldownLeft(user.id, 'reset')) === 0) {
+      const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
+      try {
+        await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
+      } catch (err) {
+        console.error('Sending the reset email failed:', err.message);
+      }
+    }
+    res.json(reply);
+  } catch (err) {
+    console.error('Forgot password failed:', err.message);
+    res.status(500).json({ error: 'Could not send the email' });
+  }
+});
+
+router.post('/reset-password', authLimiter, async (req, res) => {
+  try {
+    const { token, newPassword } = req.body || {};
+    if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
+      return res.status(400).json({ error: 'This link is not valid.' });
+    }
+    // Checked before the link is used up, so a weak password does not waste it.
+    if (!validPassword(newPassword)) {
+      return res.status(400).json({ error: `New password must be ${PASSWORD_RULE}` });
+    }
+    const { rows } = await db.query(
+      `select id, user_id, used_at, expires_at from email_tokens where token_hash = $1 and purpose = 'reset'`,
+      [sha256(token)]
+    );
+    const row = rows[0];
+    if (!row || row.used_at || new Date(row.expires_at) < new Date()) {
+      return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
+    }
+    const claimed = await db.query(
+      'update email_tokens set used_at = now() where id = $1 and used_at is null returning id',
+      [row.id]
+    );
+    if (claimed.rowCount === 0) {
+      return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    // Opening the link proves the person controls the mailbox, so the address counts as verified too.
+    await db.query(
+      `update users set password_hash = $1, must_change_password = false,
+         email_verified_at = coalesce(email_verified_at, now()) where id = $2`,
+      [newHash, row.user_id]
+    );
+    // Every device is signed out; the person signs in with the new password.
+    await db.query('update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null', [
+      row.user_id,
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reset password failed:', err.message);
+    res.status(500).json({ error: 'Could not reset the password' });
   }
 });
 
@@ -246,7 +471,7 @@ router.post('/refresh', requireCsrfHeader, async (req, res) => {
     }
 
     const userResult = await db.query(
-      'select id, username, role, must_change_password from users where id = $1',
+      `select ${USER_COLUMNS} from users where id = $1`,
       [row.user_id]
     );
     const user = userResult.rows[0];
@@ -282,7 +507,7 @@ router.post('/logout', requireCsrfHeader, async (req, res) => {
 router.get('/me', requireAuth, async (req, res) => {
   try {
     const { rows } = await db.query(
-      'select id, username, role, must_change_password from users where id = $1',
+      `select ${USER_COLUMNS} from users where id = $1`,
       [req.user.id]
     );
     if (!rows[0]) return res.status(401).json({ error: 'Account no longer exists' });
@@ -301,7 +526,7 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
     }
 
     const { rows } = await db.query(
-      'select id, username, role, password_hash from users where id = $1',
+      `select ${USER_COLUMNS}, password_hash from users where id = $1`,
       [req.user.id]
     );
     const user = rows[0];
@@ -336,7 +561,7 @@ adminRouter.use(requireAuth, requireRole('admin'));
 adminRouter.get('/users', async (req, res) => {
   try {
     const { rows } = await db.query(
-      'select id, username, role, must_change_password, created_at from users order by id'
+      `select ${USER_COLUMNS}, created_at from users order by id`
     );
     res.json(rows.map((r) => ({ ...publicUser(r), createdAt: r.created_at })));
   } catch (err) {
@@ -345,4 +570,4 @@ adminRouter.get('/users', async (req, res) => {
   }
 });
 
-module.exports = { router, adminRouter, requireAuth, requireRole };
+module.exports = { router, adminRouter, requireAuth, requireRole, requireVerified };

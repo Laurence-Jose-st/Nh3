@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
 import Icon from './Icon';
+import VerifyBanner from './VerifyBanner';
 import { APP_NAME } from '../config';
 import { useAuth } from '../auth/useAuth';
 
@@ -60,7 +61,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
 
       <div className="mt-auto space-y-1.5 border-t border-line pt-4">
         <p className="px-3 pb-1 text-xs text-muted">
-          Signed in as <span className="font-semibold text-ink">{user.username}</span>
+          Signed in as <span className="break-words font-semibold text-ink">{user.email}</span>
         </p>
         <NavLink to="/change-password" className={link} onClick={onNavigate}>
           <Icon name="lock" className="h-4 w-4" />
@@ -79,6 +80,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
 // and on a phone a "Menu" button that opens the same sidebar as a panel under the bar.
 // devices, selectedCode and onSelectDevice are optional: pass them on pages that have a device picker.
 export default function AppShell({ children, devices, selectedCode, onSelectDevice }) {
+  const { user } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
 
@@ -132,7 +134,10 @@ export default function AppShell({ children, devices, selectedCode, onSelectDevi
         <aside className="hidden w-[232px] shrink-0 border-r border-line bg-white p-4 md:sticky md:top-[72px] md:block md:h-[calc(100dvh-72px)] md:overflow-y-auto">
           <SidebarContent {...sidebar} />
         </aside>
-        <main className="min-w-0 flex-1 px-5 pb-12 pt-8 sm:px-6 md:px-8 md:pt-10">{children}</main>
+        <main className="min-w-0 flex-1 px-5 pb-12 pt-8 sm:px-6 md:px-8 md:pt-10">
+          {user && user.emailVerified === false && <VerifyBanner />}
+          {children}
+        </main>
       </div>
     </div>
   );

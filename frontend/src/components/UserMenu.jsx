@@ -13,7 +13,7 @@ export default function UserMenu() {
   const wrapper = useRef(null);
   const button = useRef(null);
   const isAdmin = user.role === 'admin';
-  const initials = user.username.slice(0, 2).toUpperCase();
+  const initials = user.email.slice(0, 2).toUpperCase();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -41,14 +41,14 @@ export default function UserMenu() {
         type="button"
         aria-expanded={open}
         aria-controls="user-menu"
-        aria-label={`Account menu for ${user.username}`}
+        aria-label={`Account menu for ${user.email}`}
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-2 rounded-full pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
       >
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink">
           {initials}
         </span>
-        <span className="hidden max-w-40 truncate text-sm font-semibold text-ink sm:inline">{user.username}</span>
+        <span className="hidden max-w-40 truncate text-sm font-semibold text-ink sm:inline">{user.email}</span>
         <Icon name="chevron" className="h-4 w-4 text-muted" />
       </button>
 
@@ -58,7 +58,7 @@ export default function UserMenu() {
           className="absolute right-0 z-20 mt-2 w-60 rounded-xl border border-line bg-white p-1.5 shadow-card"
         >
           <p className="px-3 py-2 text-xs text-muted">
-            Signed in as <span className="font-semibold text-ink">{user.username}</span>
+            Signed in as <span className="break-words font-semibold text-ink">{user.email}</span>
             {isAdmin && <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand-ink">admin</span>}
           </p>
           <Link to="/add-device" className={ITEM} onClick={() => setOpen(false)}>
