@@ -1,17 +1,21 @@
-// Eyebrow, title and subtitle at the top of a page. children = what sits on the right on large screens
-// (the "Live" pill, a button) and under the text on phones.
+// Optional small label, title and subtitle at the top of a page. children = what sits under the text
+// (for example the status pills) and, from sm up, to the right of it.
 export default function PageHeading({
-  eyebrow = 'Monitoring / Live overview',
+  eyebrow,
   title = 'Dashboard',
-  subtitle = 'Monitor live readings and device health.',
+  subtitle = 'Latest water readings.',
   children,
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <div>
-        <p className="text-xs font-semibold tracking-wide text-brand uppercase">{eyebrow}</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-ink sm:text-4xl lg:text-5xl">{title}</h1>
-        <p className="mt-2 text-base text-muted">{subtitle}</p>
+        {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.04em] text-brand-ink">{eyebrow}</p>}
+        <h1
+          className={`font-display text-[28px] font-semibold leading-tight text-ink sm:text-4xl ${eyebrow ? 'mt-4 sm:mt-6' : ''}`}
+        >
+          {title}
+        </h1>
+        <p className="mt-3 text-base text-muted sm:mt-5">{subtitle}</p>
       </div>
       {children}
     </div>

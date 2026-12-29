@@ -42,15 +42,16 @@ export default function TrendChart({ deviceCode, sensorKeys, limits = {}, classN
   return (
     <section
       aria-labelledby="trend-heading"
-      className={`rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6 ${className}`}
+      className={`rounded-[20px] border border-line bg-white p-5 sm:p-6 ${className}`}
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 id="trend-heading" className="text-xl font-bold text-ink">
-            Sensor trends
+          <h2 id="trend-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
+            {info.label} trend
           </h2>
-          <p className="mt-1 text-sm text-muted">
-            {info.label} · Past {rangeLabel(range)}
+          <p className="mt-1.5 text-xs text-muted">
+            Past {rangeLabel(range)}
+            {info.unit ? ` · ${info.label.toLowerCase()} (${info.unit})` : ''}
           </p>
         </div>
         <Segmented
