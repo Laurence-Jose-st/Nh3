@@ -45,13 +45,13 @@ export default function SignUp() {
 
   return (
     <AuthLayout
-      title="Create your account"
-      subtitle="Sign up to monitor your devices."
+      title="Create an Account"
+      subtitle="Set up your account to monitor devices and receive sensor alerts."
       footer={
         <>
           Already have an account?{' '}
           <Link to="/login" className={authLink}>
-            Sign in
+            Log in
           </Link>
         </>
       }
@@ -63,6 +63,7 @@ export default function SignUp() {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
+          placeholder="Choose a username"
           hint="3 to 30 characters: letters, numbers, or underscores"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
@@ -72,6 +73,7 @@ export default function SignUp() {
           id="password"
           type="password"
           autoComplete="new-password"
+          placeholder="Enter your password"
           hint="At least 8 characters"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
@@ -81,6 +83,7 @@ export default function SignUp() {
           id="confirm"
           type="password"
           autoComplete="new-password"
+          placeholder="Re-enter your password"
           describedBy={error ? ERROR_ID : undefined}
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
@@ -91,7 +94,7 @@ export default function SignUp() {
           </Message>
         )}
         <button type="submit" disabled={submitting} className={authButton}>
-          {submitting ? 'Creating account...' : 'Create account'}
+          {submitting ? 'Creating account...' : 'Create an account'}
         </button>
       </form>
     </AuthLayout>
