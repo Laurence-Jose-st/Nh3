@@ -33,11 +33,13 @@ export function formatWhen(value, now = Date.now()) {
 // Same rule as the backend: 3 to 32 characters, letters, numbers or dashes
 export const DEVICE_CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
 
-// "Dec 29 · 12:00" (24-hour clock) in the user's own time zone
-export function formatStamp(value) {
+// "Dec 29 · 12:00" (24-hour clock), or "Dec 29 · 6:20 PM" with { twelveHour: true }, in the user's own time zone
+export function formatStamp(value, { twelveHour = false } = {}) {
   if (!value) return '';
   const date = new Date(value);
   const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const time = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const time = twelveHour
+    ? date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
+    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   return `${day} · ${time}`;
 }

@@ -53,7 +53,7 @@ function seriesWindow(query, now) {
   return { rangeKey, from: new Date(now.getTime() - range.seconds * 1000), to: now, bucket: range.bucket };
 }
 
-const HISTORY_PAGE_SIZE = 25;
+const HISTORY_PAGE_SIZE = 10;
 const HISTORY_MAX_PAGE_SIZE = 100;
 // A CSV export holds every matching row in memory, so it has a ceiling (change it in .env if needed).
 const exportMaxRows = () => Number(process.env.EXPORT_MAX_ROWS) || 100000;
@@ -396,18 +396,23 @@ router.get(
   })
 );
 
-// One page of readings for the History table, newest first.
-// Example: /api/devices/NH3-123/history?sensor=temp&from=2026-12-20T00:00:00Z&page=2&pageSize=25
+// One page of the History table, newest first. One row per reading time, with a value for each sensor
+// and the worst status among them. status=normal|warning|critical keeps only rows with that status.
+// Example: /api/devices/NH3-123/history?status=warning&from=2026-12-20T00:00:00Z&page=2&pageSize=10
 router.get(
   '/:code/history',
   requireDeviceAccess,
   handle(async (req, res) => {
     const parsed = parseReadingFilter(req.query);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
+    const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : null;
+    if (status && !['normal', 'warning', 'critical'].includes(status)) {
+      return res.status(400).json({ error: 'Choose a valid status' });
+    }
 
     const pageSize = Math.min(Math.max(parseInt(req.query.pageSize, 10) || HISTORY_PAGE_SIZE, 1), HISTORY_MAX_PAGE_SIZE);
     const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 1000000);
-    const { total, rows } = await db.getHistoryPage(req.deviceCode, parsed.filter, {
+    const { total, rows } = await db.getHistoryPage(req.deviceCode, { ...parsed.filter, status }, {
       limit: pageSize,
       offset: (page - 1) * pageSize,
     });

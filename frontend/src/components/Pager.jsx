@@ -1,5 +1,5 @@
 const BTN =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40';
+  'flex min-h-11 min-w-9 items-center justify-center rounded-lg px-1.5 sm:min-w-11 sm:px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40';
 
 // Page numbers to show: all of them when there are few, otherwise the first, last and the ones around the current page
 export function pageItems(page, totalPages) {
@@ -23,7 +23,7 @@ export default function Pager({ page, totalPages, onChange, summary }) {
       <p className="text-sm text-muted" aria-live="polite">
         {summary}
       </p>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
         <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onChange(page - 1)} className={`${BTN} text-muted hover:bg-canvas`}>
           <span aria-hidden="true">&lsaquo;</span>
         </button>

@@ -96,20 +96,20 @@ async function getLatest(deviceCode) {
 
 // WHERE clause shared by the history table, the row count and the CSV export.
 // sensor, from and to are optional; values always go in as parameters.
-function readingFilter(deviceCode, { sensor, from, to } = {}) {
-  const conditions = ['device_code = $1'];
+function readingFilter(deviceCode, { sensor, from, to } = {}, alias = '') {
+  const conditions = [`${alias}device_code = $1`];
   const params = [deviceCode];
   if (sensor) {
     params.push(sensor);
-    conditions.push(`sensor_type = $${params.length}`);
+    conditions.push(`${alias}sensor_type = $${params.length}`);
   }
   if (from) {
     params.push(from.toISOString());
-    conditions.push(`recorded_at >= $${params.length}::timestamptz`);
+    conditions.push(`${alias}recorded_at >= $${params.length}::timestamptz`);
   }
   if (to) {
     params.push(to.toISOString());
-    conditions.push(`recorded_at <= $${params.length}::timestamptz`);
+    conditions.push(`${alias}recorded_at <= $${params.length}::timestamptz`);
   }
   return { where: conditions.join(' and '), params };
 }
@@ -120,20 +120,72 @@ const toReading = (row) => ({
   recordedAt: row.recorded_at,
 });
 
-// One page of readings, newest first, plus the total number of matches.
-// The id breaks ties (one reading has several sensors with the same time), so pages never overlap.
+// Status of one reading, worked out in SQL with the same rules as sensorStatus() in the frontend (lib/limits.js):
+//   0 = no limits set, 1 = normal, 2 = warning (near a limit, or past it by up to 10% of the range),
+//   3 = critical (past a limit by more than 10% of the range).
+const STATUS_NAMES = ['unset', 'normal', 'warning', 'critical'];
+const STATUS_RANK = { normal: 1, warning: 2, critical: 3 };
+
+// The readings are grouped by time: a device sends all its sensors in one message, so they share one
+// recorded_at. Each History row is one time with a value per sensor and the worst status among them.
+// status (optional) = 'normal' | 'warning' | 'critical' keeps only the times with that worst status.
+const HISTORY_CTE = (where, statusRank) => `
+  with joined as (
+    select r.recorded_at, r.sensor_type, r.value, l.min_value as lo, l.max_value as hi,
+           coalesce(nullif(case when l.min_value is not null and l.max_value is not null
+                               then l.max_value - l.min_value
+                               else abs(coalesce(l.min_value, l.max_value)) end, 0), 1) as span
+    from readings r
+    left join sensor_limits l on l.device_code = r.device_code and l.sensor_type = r.sensor_type
+    where ${where}
+  ),
+  scored as (
+    select recorded_at, sensor_type, value,
+           case
+             when lo is null and hi is null then 0
+             when greatest(coalesce(value - hi, -1e18), coalesce(lo - value, -1e18)) > 0 then
+               case when greatest(coalesce(value - hi, -1e18), coalesce(lo - value, -1e18)) / span > 0.1 then 3 else 2 end
+             when (hi is not null and value >= hi - span * 0.1) or (lo is not null and value <= lo + span * 0.1) then 2
+             else 1
+           end as rank
+    from joined
+  ),
+  per_time as (
+    select recorded_at, max(rank) as rank
+    from scored
+    group by recorded_at
+    ${statusRank ? `having max(rank) = ${statusRank}` : ''}
+  )`;
+
+// One page of History, newest first: { total, rows: [{ recordedAt, status, values: { temp: 24.1, ... } }] }.
+// total counts times (rows of the table), not single sensor values.
 async function getHistoryPage(deviceCode, filter, { limit, offset }) {
-  const { where, params } = readingFilter(deviceCode, filter);
-  const counted = await pool.query(`select count(*)::int as total from readings where ${where}`, params);
+  const { status, ...range } = filter;
+  const { where, params } = readingFilter(deviceCode, { from: range.from, to: range.to }, 'r.');
+  const cte = HISTORY_CTE(where, STATUS_RANK[status] || 0);
+
+  const counted = await pool.query(`${cte} select count(*)::int as total from per_time`, params);
   const page = await pool.query(
-    `select sensor_type, value, recorded_at
-     from readings
-     where ${where}
-     order by recorded_at desc, id desc
-     limit $${params.length + 1} offset $${params.length + 2}`,
+    `${cte},
+     page as (
+       select recorded_at, rank from per_time order by recorded_at desc limit $${params.length + 1} offset $${params.length + 2}
+     )
+     select p.recorded_at, p.rank, s.sensor_type, s.value
+     from page p
+     join scored s on s.recorded_at = p.recorded_at
+     order by p.recorded_at desc, s.sensor_type`,
     [...params, limit, offset]
   );
-  return { total: counted.rows[0].total, rows: page.rows.map(toReading) };
+
+  const byTime = new Map();
+  for (const row of page.rows) {
+    const key = new Date(row.recorded_at).getTime();
+    if (!byTime.has(key)) {
+      byTime.set(key, { recordedAt: row.recorded_at, status: STATUS_NAMES[row.rank], values: {} });
+    }
+    byTime.get(key).values[row.sensor_type] = Number(row.value);
+  }
+  return { total: counted.rows[0].total, rows: [...byTime.values()] };
 }
 
 async function countReadings(deviceCode, filter) {
