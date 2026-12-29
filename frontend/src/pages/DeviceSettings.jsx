@@ -1,20 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import AppHeader from '../components/AppHeader';
+import { Link, useParams } from 'react-router-dom';
+import AppShell from '../components/AppShell';
 import Field from '../components/Field';
 import Message from '../components/Message';
 import { CardSkeleton, FieldRowsSkeleton, Loading } from '../components/Skeleton';
 import Icon, { sensorIconName } from '../components/Icon';
 import PageHeading from '../components/PageHeading';
-import StatusBadge from '../components/StatusBadge';
-import { useAuth } from '../auth/useAuth';
+import { btnPrimary, btnSecondary } from '../components/buttons';
 import { api } from '../lib/api';
-import { formatWhen } from '../lib/format';
 import { SENSORS, orderedSensorKeys, sensorInfo } from '../lib/sensors';
 import { useLimits } from '../hooks/useLimits';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-const CARD = 'rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6';
+const CARD = 'rounded-[20px] border border-line bg-white p-5 sm:p-6';
+const H2 = 'font-display text-[22px] font-semibold leading-tight text-ink';
 
 // '' means "no limit on this side"
 function parseField(text, name) {
@@ -129,10 +128,10 @@ function ThresholdsCard({ device, deviceCode }) {
 
   return (
     <section aria-labelledby="thresholds-heading" className={CARD}>
-      <h2 id="thresholds-heading" className="text-xl font-bold text-ink">
+      <h2 id="thresholds-heading" className={H2}>
         Sensor thresholds
       </h2>
-      <p className="mt-1 text-sm text-muted">Set the acceptable range for each sensor on {device.name || deviceCode}.</p>
+      <p className="mt-2 text-sm text-muted">Set the acceptable range for each sensor on {device.name || deviceCode}.</p>
 
       {!loaded ? (
         <FieldRowsSkeleton />
@@ -215,11 +214,7 @@ function ThresholdsCard({ device, deviceCode }) {
 
           <div className="mt-5 flex flex-col gap-3 border-t border-line pt-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">Applies to {deviceCode}</p>
-            <button
-              type="submit"
-              disabled={busy}
-              className="flex min-h-[46px] items-center justify-center rounded-[9px] bg-brand px-5 py-3 text-base font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <button type="submit" disabled={busy} className={btnPrimary}>
               {busy ? 'Saving...' : 'Save thresholds'}
             </button>
           </div>
@@ -229,63 +224,11 @@ function ThresholdsCard({ device, deviceCode }) {
   );
 }
 
-function DevicesCard({ devices, selectedCode, onSelect }) {
-  const now = Date.now();
-  return (
-    <section aria-labelledby="devices-heading" className={CARD}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="devices-heading" className="text-xl font-bold text-ink">
-          Devices
-        </h2>
-        <Link
-          to="/add-device"
-          className="flex min-h-11 items-center rounded-lg bg-brand-soft px-4 text-sm font-semibold text-brand-ink hover:bg-brand-soft/70 focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          Add device
-        </Link>
-      </div>
-      <p className="mt-1 text-sm text-muted">View connection status. Choose a device to set its thresholds.</p>
-
-      <ul className="mt-4 space-y-3">
-        {devices.map((device) => {
-          const selected = device.deviceCode === selectedCode;
-          return (
-            <li key={device.deviceCode}>
-              <button
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onSelect(device.deviceCode)}
-                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-brand ${
-                  selected ? 'border-brand bg-brand-soft/50' : 'border-line bg-white hover:bg-canvas'
-                }`}
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-                  <Icon name="device" className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-ink">{device.name || device.deviceCode}</span>
-                  <span className="block truncate text-sm text-muted">
-                    {[device.name ? device.deviceCode : null, device.location].filter(Boolean).join(' · ') || 'No location'}
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {device.lastSeen ? `Last seen ${formatWhen(device.lastSeen, now)}` : 'No data received yet'}
-                  </span>
-                </span>
-                <StatusBadge online={device.online} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 // The email feature is planned for later, so the switch is shown switched off and cannot be used.
 function NotificationsCard() {
   return (
     <section aria-labelledby="notifications-heading" className={CARD}>
-      <h2 id="notifications-heading" className="text-xl font-bold text-ink">
+      <h2 id="notifications-heading" className={H2}>
         Notifications
       </h2>
       <p className="mt-1 text-sm text-muted">Choose how this workspace receives sensor alerts.</p>
@@ -311,11 +254,9 @@ function NotificationsCard() {
   );
 }
 
-export default function Settings() {
-  usePageTitle('Settings');
-  const { user } = useAuth();
-  const isAdmin = user.role === 'admin';
-  const [searchParams, setSearchParams] = useSearchParams();
+// One device's settings: sensor thresholds and notifications. Reached from the settings button on the Devices page.
+export default function DeviceSettings() {
+  const { deviceCode } = useParams();
   const [devices, setDevices] = useState(null); // null while loading
   const [error, setError] = useState('');
 
@@ -333,61 +274,45 @@ export default function Settings() {
     };
   }, []);
 
-  const selected = devices && (devices.find((d) => d.deviceCode === searchParams.get('device')) || devices[0]);
+  const device = devices && devices.find((d) => d.deviceCode === deviceCode);
+  const title = device ? device.name || device.deviceCode : 'Device settings';
+  usePageTitle(device ? `${title} settings` : 'Device settings');
 
   return (
-    <div className="min-h-dvh bg-canvas">
-      <AppHeader />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <AppShell>
+      <div className="space-y-4 sm:space-y-6">
         <PageHeading
-          eyebrow={isAdmin ? 'Administration / Workspace' : 'Account / Workspace'}
-          title="Settings"
-          subtitle="Manage device connections, thresholds, and notifications."
-        >
-          {isAdmin && (
-            <span className="inline-flex w-fit items-center rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-ink">
-              Admin access
-            </span>
-          )}
-        </PageHeading>
+          eyebrow="Sensor management"
+          title={title}
+          subtitle="Set the limits and alerts for this device."
+          action={
+            <Link to="/devices" className={`${btnSecondary} w-fit`}>
+              Back to devices
+            </Link>
+          }
+        />
 
-        <div className="mt-6 space-y-6">
-          {error && !devices && <Message>{error}</Message>}
-          {!error && devices === null && (
-            <Loading label="Loading your devices" className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              <CardSkeleton lines={4} />
-              <CardSkeleton lines={2} />
-            </Loading>
-          )}
+        {error && !devices && <Message>{error}</Message>}
+        {!error && devices === null && (
+          <Loading label="Loading the device" className="space-y-6">
+            <CardSkeleton lines={4} />
+          </Loading>
+        )}
 
-          {devices && devices.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-line bg-white p-6 text-center sm:p-10">
-              <h2 className="text-lg font-semibold text-ink">No device linked</h2>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-muted">Link a device to set its limits.</p>
-              <Link
-                to="/add-device"
-                className="mx-auto mt-5 flex min-h-11 w-full items-center justify-center rounded-lg bg-brand px-4 py-3 text-base font-semibold text-white hover:bg-brand-dark sm:w-auto"
-              >
-                Add device
-              </Link>
-            </div>
-          )}
+        {devices && !device && (
+          <div className="rounded-[20px] border border-dashed border-line bg-white p-6 text-center sm:p-10">
+            <h2 className="font-display text-lg font-semibold text-ink">Device not found</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-muted">This device is not linked to your account.</p>
+          </div>
+        )}
 
-          {selected && (
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-              <ThresholdsCard key={selected.deviceCode} device={selected} deviceCode={selected.deviceCode} />
-              <div className="min-w-0 space-y-6">
-                <DevicesCard
-                  devices={devices}
-                  selectedCode={selected.deviceCode}
-                  onSelect={(code) => setSearchParams({ device: code }, { replace: true })}
-                />
-                <NotificationsCard />
-              </div>
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
+        {device && (
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
+            <ThresholdsCard key={device.deviceCode} device={device} deviceCode={device.deviceCode} />
+            <NotificationsCard />
+          </div>
+        )}
+      </div>
+    </AppShell>
   );
 }

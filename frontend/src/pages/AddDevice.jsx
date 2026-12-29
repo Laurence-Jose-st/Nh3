@@ -1,22 +1,27 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import AppHeader from '../components/AppHeader';
-import Stepper from '../components/Stepper';
+import AppShell from '../components/AppShell';
 import CheckList, { PENDING_CHECKS } from '../components/CheckList';
 import Field from '../components/Field';
 import Message from '../components/Message';
+import PageHeading from '../components/PageHeading';
+import Stepper from '../components/Stepper';
+import { btnPrimary, btnSecondary } from '../components/buttons';
 import { api } from '../lib/api';
 import { DEVICE_CODE_RE } from '../lib/format';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-const PRIMARY =
-  'flex h-[46px] w-full items-center justify-center rounded-[9px] bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60';
-const SECONDARY =
-  'flex h-[46px] w-full items-center justify-center rounded-[9px] border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const LINK = 'flex min-h-11 items-center justify-center text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+const H2 = 'font-display text-[22px] font-semibold leading-tight text-ink';
+
+// The text of the red box: the hint (or message) of the first check that did not pass
+function firstProblem(checks) {
+  const bad = checks.find((check) => check.status === 'fail') || checks.find((check) => check.status !== 'pass');
+  if (!bad) return 'Fix the problems below, then try again.';
+  return [bad.message, bad.hint].filter(Boolean).join(' ') || `${bad.label}.`;
+}
 
 export default function AddDevice() {
-  usePageTitle('Add device');
+  usePageTitle('Device setup');
   const [phase, setPhase] = useState('enter'); // enter | checking | failed | done
   const [code, setCode] = useState('');
   const [result, setResult] = useState(null);
@@ -45,18 +50,25 @@ export default function AddDevice() {
     }
   }
 
+  const warnings = result ? result.checks.filter((check) => check.status === 'warning') : [];
+
   return (
-    <div className="min-h-dvh bg-canvas">
-      <AppHeader />
-      <main className="mx-auto max-w-md px-4 py-6 sm:py-10">
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-card sm:p-8">
+    <AppShell>
+      <div className="space-y-4 sm:space-y-6">
+        <PageHeading
+          eyebrow="Sensor management"
+          title="Device setup"
+          subtitle="Connect an amoNHa sensor to this workspace."
+        />
+
+        <div className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
           <Stepper current={step} />
 
           {phase === 'enter' && (
-            <form onSubmit={runChecks} className="mt-6 space-y-4" noValidate>
+            <form onSubmit={runChecks} className="mt-5 space-y-4" noValidate>
               <div>
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">Connect your device</h1>
-                <p className="mt-1 text-sm text-muted">Find the code on your device label.</p>
+                <h2 className={H2}>Enter your device code</h2>
+                <p className="mt-2 text-sm text-muted">Find the code on your sensor label.</p>
               </div>
               {error && <Message>{error}</Message>}
               <Field
@@ -71,20 +83,22 @@ export default function AddDevice() {
                 onChange={(e) => setCode(e.target.value)}
                 required
               />
-              <button type="submit" disabled={!code.trim()} className={PRIMARY}>
-                Check device
-              </button>
-              <Link to="/dashboard" className={LINK}>
-                Skip for now
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <button type="submit" disabled={!code.trim()} className={btnPrimary}>
+                  Check device
+                </button>
+                <Link to="/devices" className={btnSecondary}>
+                  Cancel
+                </Link>
+              </div>
             </form>
           )}
 
           {phase === 'checking' && (
-            <div className="mt-6 space-y-4">
+            <div className="mt-5 space-y-3">
               <div>
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">Checking {code}</h1>
-                <p className="mt-1 text-sm text-muted">This only takes a moment.</p>
+                <h2 className={H2}>Checking {code}</h2>
+                <p className="mt-2 text-sm text-muted">This only takes a moment.</p>
               </div>
               <div aria-live="polite">
                 <CheckList checks={PENDING_CHECKS} />
@@ -93,38 +107,46 @@ export default function AddDevice() {
           )}
 
           {phase === 'failed' && result && (
-            <div className="mt-6 space-y-4">
-              <div>
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">We could not connect {result.deviceCode}</h1>
-                <p className="mt-1 text-sm text-muted">Fix the problems below, then try again.</p>
-              </div>
+            <div className="mt-5 space-y-4">
+              <Message title="Device check needs attention">{firstProblem(result.checks)}</Message>
+              <h2 className={H2}>Diagnostic checklist</h2>
               <CheckList checks={result.checks} />
-              <button type="button" onClick={runChecks} className={PRIMARY}>
-                Try again
-              </button>
-              <button type="button" onClick={() => setPhase('enter')} className={SECONDARY}>
-                Change code
-              </button>
-              <Link to="/dashboard" className={LINK}>
-                Skip for now
-              </Link>
+              <div className="flex flex-wrap gap-3">
+                <button type="button" onClick={runChecks} className={btnPrimary}>
+                  Try again
+                </button>
+                <button type="button" onClick={() => setPhase('enter')} className={btnSecondary}>
+                  Back to code
+                </button>
+              </div>
             </div>
           )}
 
           {phase === 'done' && result && (
-            <div className="mt-6 space-y-4">
-              <div>
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">Device {result.deviceCode} is connected</h1>
-                <p className="mt-1 text-sm text-muted">It is now linked to your account.</p>
-              </div>
-              <CheckList checks={result.checks} />
-              <Link to="/dashboard" className={PRIMARY}>
-                Go to Dashboard
+            <div className="mt-6 flex flex-col items-center px-2 pb-4 pt-4 text-center sm:pt-6">
+              <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-brand-soft text-brand">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m5 12.5 4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <h2 className="mt-3 font-display text-[22px] font-semibold text-ink">Device added</h2>
+              <p className="mt-2 max-w-sm text-sm text-muted">
+                {result.deviceCode} passed its checks and is ready to send readings.
+              </p>
+              {warnings.length > 0 && (
+                <div className="mt-4 w-full max-w-lg text-left">
+                  <Message type="warning" title="Passed with warnings">
+                    {warnings.map((check) => [check.message, check.hint].filter(Boolean).join(' ') || check.label).join(' ')}
+                  </Message>
+                </div>
+              )}
+              <Link to="/devices" className={`${btnPrimary} mt-5`}>
+                Back to devices
               </Link>
             </div>
           )}
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }

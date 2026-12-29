@@ -6,7 +6,7 @@ import UserMenu from './UserMenu';
 const TABS = [
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/history', label: 'History' },
-  { to: '/settings', label: 'Settings' },
+  { to: '/devices', label: 'Devices' },
 ];
 
 const tab = ({ isActive }) =>

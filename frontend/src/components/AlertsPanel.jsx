@@ -44,7 +44,7 @@ function AlertItem({ alert, limit, now }) {
 
 // data = { openCount, alerts } from the backend; hasLimits = at least one limit is set on this device
 export default function AlertsPanel({ deviceCode, data, error, hasLimits, limits = {}, now, className = '' }) {
-  const settings = `/settings?device=${encodeURIComponent(deviceCode)}`;
+  const settings = `/devices/${encodeURIComponent(deviceCode)}/settings`;
   const history = `/history?device=${encodeURIComponent(deviceCode)}`;
   return (
     <section
