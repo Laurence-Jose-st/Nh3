@@ -43,9 +43,17 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', BCRYPT_ROUNDS);
 // ---------- Helpers ----------
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
+const PASSWORD_RULE = 'at least 8 characters, including a letter and a number';
+
 function validPassword(password) {
   // bcrypt only uses the first 72 bytes, so longer passwords are rejected
-  return typeof password === 'string' && password.length >= 8 && Buffer.byteLength(password) <= 72;
+  return (
+    typeof password === 'string' &&
+    password.length >= 8 &&
+    Buffer.byteLength(password) <= 72 &&
+    /\p{L}/u.test(password) &&
+    /\d/.test(password)
+  );
 }
 
 function publicUser(row) {
@@ -145,7 +153,7 @@ router.post('/signup', authLimiter, async (req, res) => {
       });
     }
     if (!validPassword(password)) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+      return res.status(400).json({ error: `Password must be ${PASSWORD_RULE}` });
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
@@ -289,12 +297,13 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body || {};
     if (typeof currentPassword !== 'string' || !validPassword(newPassword)) {
-      return res.status(400).json({ error: 'New password must be at least 8 characters' });
+      return res.status(400).json({ error: `New password must be ${PASSWORD_RULE}` });
     }
 
-    const { rows } = await db.query('select id, password_hash from users where id = $1', [
-      req.user.id,
-    ]);
+    const { rows } = await db.query(
+      'select id, username, role, password_hash from users where id = $1',
+      [req.user.id]
+    );
     const user = rows[0];
     if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
       return res.status(401).json({ error: 'Current password is incorrect' });
@@ -310,8 +319,10 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
       'update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null',
       [user.id]
     );
-    clearRefreshCookie(res);
-    res.json({ message: 'Password changed. Please log in again.' });
+    // This device stays signed in: it gets a fresh session. Every other device must log in again.
+    await issueRefreshToken(res, user.id);
+    const updated = { ...user, must_change_password: false };
+    res.json({ accessToken: signAccessToken(updated), user: publicUser(updated) });
   } catch (err) {
     console.error('Change password failed:', err.message);
     res.status(500).json({ error: 'Could not change the password' });

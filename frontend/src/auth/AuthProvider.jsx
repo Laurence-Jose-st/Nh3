@@ -63,15 +63,21 @@ export default function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
-  // Used after the password changes, because the backend ends every session
+  // Forgets the session on this device without calling the backend
   const clearSession = useCallback(() => {
     setAccessToken(null);
     setUser(null);
   }, []);
 
+  // Used after the password changes: the backend ends the other sessions and gives this device a new one
+  const applySession = useCallback((data) => {
+    setAccessToken(data.accessToken);
+    setUser(data.user);
+  }, []);
+
   const value = useMemo(
-    () => ({ user, status, login, signup, logout, clearSession }),
-    [user, status, login, signup, logout, clearSession]
+    () => ({ user, status, login, signup, logout, clearSession, applySession }),
+    [user, status, login, signup, logout, clearSession, applySession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
