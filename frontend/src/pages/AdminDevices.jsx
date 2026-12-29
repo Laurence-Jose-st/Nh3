@@ -3,9 +3,11 @@ import AppHeader from '../components/AppHeader';
 import StatusBadge from '../components/StatusBadge';
 import Field from '../components/Field';
 import Message from '../components/Message';
+import PageHeading from '../components/PageHeading';
 import { CardSkeleton, Loading } from '../components/Skeleton';
 import { api } from '../lib/api';
 import { DEVICE_CODE_RE, timeAgo } from '../lib/format';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const EMPTY_FORM = { deviceCode: '', name: '', location: '' };
 
@@ -15,6 +17,7 @@ function subtitle(device) {
 }
 
 export default function AdminDevices() {
+  usePageTitle('Admin');
   const [devices, setDevices] = useState(null); // null while loading
   const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState(EMPTY_FORM);
@@ -82,14 +85,17 @@ export default function AdminDevices() {
   }
 
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-canvas">
       <AppHeader />
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-8">
-        <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Devices</h1>
-        <p className="mt-1 text-sm text-slate-600">Register device codes so users can link their devices.</p>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        <PageHeading
+          eyebrow="Administration / Devices"
+          title="Devices"
+          subtitle="Register device codes so users can link their devices."
+        />
 
-        <section className="mt-6 rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-labelledby="register-heading">
-          <h2 id="register-heading" className="text-lg font-semibold text-slate-900">
+        <section className="mt-6 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6" aria-labelledby="register-heading">
+          <h2 id="register-heading" className="text-lg font-bold text-ink">
             Register a device code
           </h2>
           <form onSubmit={handleRegister} className="mt-4 space-y-4 sm:max-w-md" noValidate>
@@ -118,7 +124,7 @@ export default function AdminDevices() {
             <button
               type="submit"
               disabled={saving || !form.deviceCode.trim()}
-              className="min-h-11 w-full rounded-lg bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              className="flex h-[46px] w-full items-center justify-center rounded-[9px] bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {saving ? 'Registering...' : 'Register device'}
             </button>
@@ -126,7 +132,7 @@ export default function AdminDevices() {
         </section>
 
         <section className="mt-8" aria-labelledby="all-heading">
-          <h2 id="all-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="all-heading" className="text-lg font-bold text-ink">
             All devices
           </h2>
           <div className="mt-4">
@@ -139,52 +145,52 @@ export default function AdminDevices() {
                 ))}
               </Loading>
             )}
-            {devices && devices.length === 0 && <p className="text-slate-600">No devices registered yet.</p>}
+            {devices && devices.length === 0 && <p className="text-muted">No devices registered yet.</p>}
 
             {devices && devices.length > 0 && (
               <ul className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {devices.map((device) => (
-                  <li key={device.deviceCode} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <li key={device.deviceCode} className="rounded-2xl border border-line bg-white p-4 shadow-card">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate font-semibold text-slate-900">{device.name || device.deviceCode}</h3>
-                        {subtitle(device) && <p className="truncate text-sm text-slate-500">{subtitle(device)}</p>}
+                        <h3 className="truncate font-semibold text-ink">{device.name || device.deviceCode}</h3>
+                        {subtitle(device) && <p className="truncate text-sm text-muted">{subtitle(device)}</p>}
                       </div>
                       <StatusBadge online={device.online} />
                     </div>
-                    <p className="mt-3 text-sm text-slate-600">
+                    <p className="mt-3 text-sm text-muted">
                       {device.lastSeen ? `Last seen ${timeAgo(device.lastSeen)}` : 'No data received yet'}
                     </p>
-                    <p className="mt-1 text-sm text-slate-600">
-                      Owner: {device.owner ? <span className="font-medium text-slate-900">{device.owner}</span> : 'Not linked'}
+                    <p className="mt-1 text-sm text-muted">
+                      Owner: {device.owner ? <span className="font-medium text-ink">{device.owner}</span> : 'Not linked'}
                     </p>
 
                     {device.owner && confirmCode !== device.deviceCode && (
                       <button
                         type="button"
                         onClick={() => setConfirmCode(device.deviceCode)}
-                        className="mt-3 min-h-11 w-full rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                        className="mt-3 min-h-11 w-full rounded-[9px] border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                       >
                         Unlink owner
                       </button>
                     )}
                     {device.owner && confirmCode === device.deviceCode && (
-                      <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
-                        <p className="text-sm text-red-800">
+                      <div className="mt-3 rounded-xl border border-danger-border bg-danger-bg p-3">
+                        <p className="text-sm text-danger-text">
                           Unlink {device.deviceCode} from {device.owner}? They will lose access to it.
                         </p>
                         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                           <button
                             type="button"
                             onClick={() => handleUnlink(device.deviceCode)}
-                            className="min-h-11 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800"
+                            className="min-h-11 rounded-[9px] bg-danger-title px-4 py-2 text-sm font-semibold text-white hover:bg-danger-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                           >
                             Yes, unlink
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmCode(null)}
-                            className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                            className="min-h-11 rounded-[9px] border border-line bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                           >
                             Cancel
                           </button>

@@ -17,6 +17,7 @@ import { useDeviceLatest } from '../hooks/useDeviceLatest';
 import { useNow } from '../hooks/useNow';
 import { useLimits } from '../hooks/useLimits';
 import { useAlerts } from '../hooks/useAlerts';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const BUTTON =
   'flex min-h-11 items-center justify-center rounded-lg bg-brand px-4 py-3 text-base font-semibold text-white hover:bg-brand-dark';
@@ -33,7 +34,7 @@ function LivePill({ updatedAt, error }) {
   }
   if (!updatedAt) return null;
   return (
-    <span className="inline-flex w-fit items-center gap-2 rounded-full bg-ok-bg px-3 py-1.5 text-sm font-semibold text-ok-text">
+    <span className="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-ink">
       <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
       Live · Updated {formatClock(updatedAt)}
     </span>
@@ -136,6 +137,7 @@ function DeviceView({ device, picker }) {
 }
 
 export default function Dashboard() {
+  usePageTitle('Dashboard');
   const [devices, setDevices] = useState(null); // null while loading
   const [error, setError] = useState('');
   const [selectedCode, setSelectedCode] = useState('');

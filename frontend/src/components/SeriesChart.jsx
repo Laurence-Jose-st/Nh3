@@ -3,10 +3,10 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { formatValue, sensorInfo } from '../lib/sensors';
 import { axisTicks, bucketLabel, fillBuckets, formatTick, formatTooltipTime } from '../lib/series';
 
-const BRAND = '#0f766e';
+const BRAND = '#1e6fe0';
 const LIMIT_LINE = '#d9a13c';
 const PEAK = '#b45309';
-const MUTED = '#526762';
+const MUTED = '#51607a';
 
 function ChartTooltip({ active, payload, sensor }) {
   if (!active || !payload || payload.length === 0) return null;
@@ -80,7 +80,7 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
                 <stop offset="100%" stopColor={BRAND} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="#e6eeea" />
+            <CartesianGrid vertical={false} stroke="#e3ebf6" />
             <XAxis
               dataKey="t"
               type="number"

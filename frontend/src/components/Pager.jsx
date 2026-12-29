@@ -39,7 +39,7 @@ export default function Pager({ page, totalPages, onChange, summary }) {
               aria-label={`Page ${item}`}
               aria-current={item === page ? 'page' : undefined}
               onClick={() => onChange(item)}
-              className={`${BTN} ${item === page ? 'bg-ok-bg text-brand' : 'text-muted hover:bg-canvas'}`}
+              className={`${BTN} ${item === page ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:bg-canvas'}`}
             >
               {item}
             </button>

@@ -1,42 +1,23 @@
-import AuthHero from './AuthHero';
 import BrandMark from './BrandMark';
 
-function LockIcon() {
+// Shell of the sign in, sign up and change password pages: a blue bar with the logo (no links while
+// signed out), then a centred white card. Phone layout first; the bar and the space above the card grow from sm.
+export default function AuthLayout({ eyebrow = 'Your workspace', title, subtitle, children, footer }) {
   return (
-    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="7" width="10" height="7" rx="2" />
-      <path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" />
-    </svg>
-  );
-}
+    <div className="min-h-dvh bg-canvas">
+      <header className="flex h-16 items-center bg-brand px-5 sm:h-[72px] sm:px-10 lg:px-[72px]">
+        <BrandMark tone="onBlue" />
+      </header>
 
-// Sign in design: the form on the left, a dark panel on the right from lg up.
-// Mobile-first: on phones there is only the form column.
-export default function AuthLayout({ eyebrow = 'Sensor monitoring', title, subtitle, children, footer }) {
-  return (
-    <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[45fr_55fr]">
-      <div className="flex min-h-dvh flex-col px-6 py-6 lg:px-[52px] lg:py-[42px]">
-        <header>
-          <BrandMark />
-        </header>
-
-        <main className="flex flex-1 items-center justify-center py-8">
-          <div className="w-full max-w-[412px] rounded-[18px] border border-line bg-white p-6 shadow-card lg:p-8">
-            <p className="text-[10px] font-bold uppercase tracking-[0.06em] text-brand">{eyebrow}</p>
-            <h1 className="mt-2 text-[30px] font-bold leading-tight tracking-tight text-ink lg:text-4xl">{title}</h1>
-            {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
-            <div className="mt-6">{children}</div>
-            {footer && <p className="mt-5 text-center text-[13px] text-muted">{footer}</p>}
-          </div>
-        </main>
-
-        <p className="flex items-center gap-2 text-xs text-muted">
-          <LockIcon />
-          Secure workspace access
-        </p>
-      </div>
-
-      <AuthHero />
+      <main className="px-5 pb-12 pt-[42px] sm:pt-[104px]">
+        <div className="mx-auto w-full max-w-[463px] rounded-[20px] border border-line bg-white p-5 sm:p-8">
+          <p className="text-xs font-bold uppercase tracking-[0.04em] text-brand-ink">{eyebrow}</p>
+          <h1 className="mt-4 font-display text-4xl font-semibold leading-tight text-ink">{title}</h1>
+          {subtitle && <p className="mt-3 text-[15px] leading-[1.45] text-muted">{subtitle}</p>}
+          <div className="mt-6">{children}</div>
+        </div>
+        {footer && <p className="mt-6 text-center text-sm text-muted">{footer}</p>}
+      </main>
     </div>
   );
 }

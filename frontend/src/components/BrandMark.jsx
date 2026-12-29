@@ -1,15 +1,24 @@
 import { APP_NAME } from '../config';
+import { LogoMark, Wordmark } from './Logo';
 
-// Logo tile (teal square with a white pulse line) and the app name
-export default function BrandMark() {
+// The amoNHa logo: the smiling drop, then the name.
+// tone="light" (default): the drop sits on a blue tile and the name is blue, for white backgrounds.
+// tone="onBlue": the drop and the white name sit straight on a blue bar (sign in header).
+export default function BrandMark({ tone = 'light' }) {
+  if (tone === 'onBlue') {
+    return (
+      <div className="flex items-center gap-2.5">
+        <LogoMark className="h-[42px] w-auto sm:h-[52px]" />
+        <Wordmark label={APP_NAME} className="h-auto w-[62px] text-white sm:w-[76px]" />
+      </div>
+    );
+  }
   return (
     <div className="flex items-center gap-2.5">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-brand" aria-hidden="true">
-        <svg viewBox="0 0 32 32" className="h-8 w-8" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M8 16H12L15.3 10.5L17.5 21.5L20 16H24" />
-        </svg>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand" aria-hidden="true">
+        <LogoMark className="h-6 w-auto" />
       </span>
-      <span className="text-[17px] font-bold tracking-tight text-ink">{APP_NAME}</span>
+      <Wordmark label={APP_NAME} className="h-[17px] w-auto text-brand-dark" />
     </div>
   );
 }

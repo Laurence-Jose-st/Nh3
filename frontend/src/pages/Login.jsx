@@ -5,10 +5,12 @@ import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
 import { useAuth } from '../auth/useAuth';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const ERROR_ID = 'login-error';
 
 export default function Login() {
+  usePageTitle('Sign in');
   const { login } = useAuth();
   const location = useLocation();
   const [username, setUsername] = useState('');
@@ -34,9 +36,9 @@ export default function Login() {
     } catch (err) {
       const wrongCredentials = err.status === 401;
       setError({
-        title: 'Couldn’t sign in',
+        title: 'Sign-in failed',
         message: wrongCredentials
-          ? 'Check your username and password, then try again.'
+          ? 'The username or password is incorrect. Check both and try again.'
           : err.status
             ? err.message // for example "Too many attempts. Please try again later."
             : 'We couldn’t reach the server. Check your connection and try again.',
@@ -49,7 +51,7 @@ export default function Login() {
   return (
     <AuthLayout
       title="Sign in"
-      subtitle="Access your devices, readings, and alerts."
+      subtitle="Access your readings, alerts and connected devices."
       footer={
         <>
           New here?{' '}
@@ -59,14 +61,21 @@ export default function Login() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {notice && <Message type="info">{notice}</Message>}
+        {error && (
+          <Message id={ERROR_ID} title={error.title}>
+            {error.message}
+          </Message>
+        )}
         <AuthField
           label="Username"
           id="username"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
+          invalid={Boolean(error && error.credentials)}
+          describedBy={error ? ERROR_ID : undefined}
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
@@ -80,13 +89,8 @@ export default function Login() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        {error && (
-          <Message id={ERROR_ID} title={error.title}>
-            {error.message}
-          </Message>
-        )}
         <button type="submit" disabled={submitting} className={authButton}>
-          {submitting ? 'Signing in...' : 'Sign in'}
+          {submitting ? 'Signing in...' : error ? 'Try again' : 'Sign in'}
         </button>
       </form>
     </AuthLayout>

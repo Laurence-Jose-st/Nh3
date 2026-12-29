@@ -12,6 +12,7 @@ import { api } from '../lib/api';
 import { formatWhen } from '../lib/format';
 import { SENSORS, orderedSensorKeys, sensorInfo } from '../lib/sensors';
 import { useLimits } from '../hooks/useLimits';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const CARD = 'rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6';
 
@@ -159,7 +160,7 @@ function ThresholdsCard({ device, deviceCode }) {
                 <li key={key} className="py-4 lg:px-4 lg:py-2">
                   <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_1fr_1fr] lg:items-center lg:gap-4">
                     <p className="flex items-center gap-3 font-semibold text-ink">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-ok-bg text-ok-text">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-brand-ink">
                         <Icon name={sensorIconName(key)} className="h-[18px] w-[18px]" />
                       </span>
                       {name}
@@ -238,7 +239,7 @@ function DevicesCard({ devices, selectedCode, onSelect }) {
         </h2>
         <Link
           to="/add-device"
-          className="flex min-h-11 items-center rounded-lg bg-ok-bg px-4 text-sm font-semibold text-brand hover:bg-ok-bg/70 focus-visible:outline-2 focus-visible:outline-brand"
+          className="flex min-h-11 items-center rounded-lg bg-brand-soft px-4 text-sm font-semibold text-brand-ink hover:bg-brand-soft/70 focus-visible:outline-2 focus-visible:outline-brand"
         >
           Add device
         </Link>
@@ -255,10 +256,10 @@ function DevicesCard({ devices, selectedCode, onSelect }) {
                 aria-pressed={selected}
                 onClick={() => onSelect(device.deviceCode)}
                 className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left focus-visible:outline-2 focus-visible:outline-brand ${
-                  selected ? 'border-brand bg-ok-bg/50' : 'border-line bg-white hover:bg-canvas'
+                  selected ? 'border-brand bg-brand-soft/50' : 'border-line bg-white hover:bg-canvas'
                 }`}
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok-bg text-brand">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                   <Icon name="device" className="h-5 w-5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -311,6 +312,7 @@ function NotificationsCard() {
 }
 
 export default function Settings() {
+  usePageTitle('Settings');
   const { user } = useAuth();
   const isAdmin = user.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
@@ -343,7 +345,7 @@ export default function Settings() {
           subtitle="Manage device connections, thresholds, and notifications."
         >
           {isAdmin && (
-            <span className="inline-flex w-fit items-center rounded-full bg-ok-bg px-3 py-1.5 text-sm font-semibold text-ok-text">
+            <span className="inline-flex w-fit items-center rounded-full bg-brand-soft px-3 py-1.5 text-sm font-semibold text-brand-ink">
               Admin access
             </span>
           )}

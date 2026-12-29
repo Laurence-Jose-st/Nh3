@@ -45,7 +45,7 @@ export default function UserMenu() {
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-2 rounded-full pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-ok-bg text-xs font-bold text-brand">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink">
           {initials}
         </span>
         <span className="hidden max-w-40 truncate text-sm font-semibold text-ink sm:inline">{user.username}</span>
@@ -59,7 +59,7 @@ export default function UserMenu() {
         >
           <p className="px-3 py-2 text-xs text-muted">
             Signed in as <span className="font-semibold text-ink">{user.username}</span>
-            {isAdmin && <span className="ml-2 rounded-full bg-ok-bg px-2 py-0.5 font-semibold text-ok-text">admin</span>}
+            {isAdmin && <span className="ml-2 rounded-full bg-brand-soft px-2 py-0.5 font-semibold text-brand-ink">admin</span>}
           </p>
           <Link to="/add-device" className={ITEM} onClick={() => setOpen(false)}>
             Add device

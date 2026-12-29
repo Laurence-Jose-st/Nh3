@@ -6,10 +6,12 @@ import Message from '../components/Message';
 import { authButton } from '../components/authStyles';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/useAuth';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const ERROR_ID = 'change-password-error';
 
 export default function ChangePassword() {
+  usePageTitle('Change password');
   const { user, clearSession } = useAuth();
   const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -52,7 +54,7 @@ export default function ChangePassword() {
           : 'Choose a new password for your account.'
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <AuthField
           label="Current password"
           id="current"
