@@ -1,7 +1,7 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
-const { requireAuth, requireRole } = require('./auth');
+const { requireAuth, requireRole, requireVerified } = require('./auth');
 
 // ---------- Settings (change these in backend/.env, no code change needed) ----------
 // A device counts as online if its last reading arrived within this many seconds.
@@ -353,6 +353,7 @@ router.post(
 // Runs the setup checks and links the device to the logged-in user if none fails
 router.post(
   '/claim',
+  requireVerified, // adding a device needs a confirmed email address
   setupLimiter,
   handle(async (req, res) => {
     const code = normalizeCode((req.body || {}).deviceCode);
@@ -540,7 +541,7 @@ adminRouter.get(
   '/',
   handle(async (req, res) => {
     const { rows } = await db.query(
-      `select d.device_code, d.name, d.location, d.created_at, u.username as owner
+      `select d.device_code, d.name, d.location, d.created_at, coalesce(u.email, u.username) as owner
        from devices d
        left join user_devices ud on ud.device_code = d.device_code
        left join users u on u.id = ud.user_id

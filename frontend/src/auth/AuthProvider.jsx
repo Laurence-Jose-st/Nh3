@@ -26,10 +26,10 @@ export default function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (username, password) => {
+  const login = useCallback(async (email, password) => {
     const data = await api('/api/auth/login', {
       method: 'POST',
-      body: { username, password },
+      body: { email, password },
       auth: false,
     });
     setAccessToken(data.accessToken);
@@ -37,17 +37,25 @@ export default function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const signup = useCallback(
-    async (username, password) => {
-      await api('/api/auth/signup', {
-        method: 'POST',
-        body: { username, password },
-        auth: false,
-      });
-      return login(username, password);
-    },
-    [login]
-  );
+  // Creates the account and sends the verification email. The person is NOT signed in yet:
+  // they sign in after opening the link (or straight away, with limits until the email is verified).
+  const signup = useCallback(async (email, password) => {
+    return api('/api/auth/signup', {
+      method: 'POST',
+      body: { email, password },
+      auth: false,
+    });
+  }, []);
+
+  // Asks the backend who the signed-in user is now (for example after the email was verified in another tab)
+  const reloadUser = useCallback(async () => {
+    try {
+      const data = await api('/api/auth/me');
+      setUser(data.user);
+    } catch {
+      // keep what we have; a failed check must not sign anyone out
+    }
+  }, []);
 
   const logout = useCallback(async () => {
     try {
@@ -76,8 +84,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, signup, logout, clearSession, applySession }),
-    [user, status, login, signup, logout, clearSession, applySession]
+    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser }),
+    [user, status, login, signup, logout, clearSession, applySession, reloadUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

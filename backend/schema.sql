@@ -107,3 +107,29 @@ create index if not exists alerts_device_opened_idx on alerts (device_code, open
 
 alter table sensor_limits enable row level security;
 alter table alerts        enable row level security;
+
+-- ============================================================
+-- M5: real accounts (email sign in, verification, password reset)
+-- Safe to run again. Existing accounts keep working only after they get an email:
+--   update users set email = 'you@example.com', email_verified_at = now() where username = 'admin';
+-- ============================================================
+
+alter table users add column if not exists email             text;
+alter table users add column if not exists email_verified_at timestamptz;
+-- New accounts sign in with their email, so the old username is optional now.
+alter table users alter column username drop not null;
+-- One account per address, whatever the capital letters.
+create unique index if not exists users_email_key on users (lower(email));
+
+-- One row per link sent by email. Only a hash of the token is stored.
+create table if not exists email_tokens (
+  id          bigint generated always as identity primary key,
+  user_id     bigint not null references users (id) on delete cascade,
+  purpose     text not null check (purpose in ('verify', 'reset')),
+  token_hash  text not null unique,
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists email_tokens_user_purpose_idx on email_tokens (user_id, purpose, created_at desc);
+alter table email_tokens enable row level security;

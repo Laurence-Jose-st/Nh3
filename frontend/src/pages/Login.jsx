@@ -4,6 +4,7 @@ import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
+import { emailProblem } from '../lib/email';
 import { useAuth } from '../auth/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -13,7 +14,7 @@ export default function Login() {
   usePageTitle('Sign in');
   const { login } = useAuth();
   const location = useLocation();
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null); // { title, message, credentials }
   const [submitting, setSubmitting] = useState(false);
@@ -23,8 +24,13 @@ export default function Login() {
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (!username.trim() || !password) {
-      setError({ title: 'Missing details', message: 'Enter your username and password.', credentials: false });
+    if (!email.trim() || !password) {
+      setError({ title: 'Missing details', message: 'Enter your email and password.', credentials: false });
+      return;
+    }
+    const problem = emailProblem(email);
+    if (problem) {
+      setError({ title: 'Check your email', message: problem, credentials: false });
       return;
     }
 
@@ -32,13 +38,13 @@ export default function Login() {
     setSubmitting(true);
     try {
       // On success the route guard moves the user on to the app
-      await login(username.trim(), password);
+      await login(email.trim(), password);
     } catch (err) {
       const wrongCredentials = err.status === 401;
       setError({
         title: 'Sign-in failed',
         message: wrongCredentials
-          ? 'The username or password is incorrect. Check both and try again.'
+          ? 'The email or password is incorrect. Check both and try again.'
           : err.status
             ? err.message // for example "Too many attempts. Please try again later."
             : 'We couldn’t reach the server. Check your connection and try again.',
@@ -69,16 +75,18 @@ export default function Login() {
           </Message>
         )}
         <AuthField
-          label="Username"
-          id="username"
-          autoComplete="username"
+          label="Email"
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="Enter your username"
+          placeholder="Enter your email"
           invalid={Boolean(error && error.credentials)}
           describedBy={error ? ERROR_ID : undefined}
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
         />
         <AuthField
           label="Password"
@@ -91,6 +99,11 @@ export default function Login() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
+        <p className="text-right text-sm">
+          <Link to="/forgot-password" className={authLink}>
+            Forgot password?
+          </Link>
+        </p>
         <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Signing in...' : error ? 'Try again' : 'Sign in'}
         </button>
