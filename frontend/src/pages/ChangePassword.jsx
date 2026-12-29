@@ -47,6 +47,7 @@ export default function ChangePassword() {
 
   return (
     <AuthLayout
+      homeTo="/dashboard"
       title="Change your password"
       subtitle={
         user && user.mustChangePassword
