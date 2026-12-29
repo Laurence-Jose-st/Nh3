@@ -33,6 +33,13 @@ export function formatWhen(value, now = Date.now()) {
   return `${day}, ${formatClock(value)}`;
 }
 
+// "Dec 29, 11:42 AM" in the user's own time zone (the Alerts page; always the date, never "Today")
+export function formatDateTime(value) {
+  if (!value) return '';
+  const day = new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return `${day}, ${formatClock(value)}`;
+}
+
 // Same rule as the backend: 3 to 32 characters, letters, numbers or dashes
 export const DEVICE_CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
 
