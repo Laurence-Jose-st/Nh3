@@ -1,94 +1,133 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
-import { authButton } from '../components/authStyles';
+import { authButton, authLink } from '../components/authStyles';
 import { api } from '../lib/api';
+import { PASSWORD_HINT, passwordProblem } from '../lib/password';
 import { useAuth } from '../auth/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-const ERROR_ID = 'change-password-error';
+const BANNER_ID = 'change-password-banner';
+const FIELD_ERROR_BANNER = 'Your password wasn’t updated. Check the highlighted field and try again.';
 
 export default function ChangePassword() {
   usePageTitle('Change password');
-  const { user, clearSession } = useAuth();
-  const navigate = useNavigate();
+  const { user, applySession } = useAuth();
+  const firstSignIn = Boolean(user && user.mustChangePassword);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({}); // { current, next, confirm }
+  const [banner, setBanner] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError('');
+    setBanner('');
 
-    if (newPassword.length < 8) return setError('New password must be at least 8 characters.');
-    if (newPassword !== confirm) return setError('New passwords do not match.');
+    const errors = {};
+    if (!currentPassword) errors.current = 'Enter your current password.';
+    const problem = passwordProblem(newPassword);
+    if (problem) errors.next = problem;
+    else if (newPassword !== confirm) errors.confirm = 'Passwords don’t match.';
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return setBanner(FIELD_ERROR_BANNER);
 
     setSubmitting(true);
     try {
-      await api('/api/auth/change-password', {
+      const session = await api('/api/auth/change-password', {
         method: 'POST',
         body: { currentPassword, newPassword },
       });
-      // The backend ends every session, so sign in again with the new password
-      clearSession();
-      navigate('/login', {
-        replace: true,
-        state: { message: 'Password changed. Please sign in with your new password.' },
-      });
+      // The backend ended the other sessions and gave this device a new one, so the user stays signed in
+      applySession(session);
+      setDone(true);
     } catch (err) {
-      setError(err.status ? err.message : 'We couldn’t reach the server. Check your connection and try again.');
+      if (err.status === 401) {
+        setFieldErrors({ current: 'Current password is incorrect.' });
+        setBanner(FIELD_ERROR_BANNER);
+      } else if (err.status === 400) {
+        setFieldErrors({ next: PASSWORD_HINT });
+        setBanner(FIELD_ERROR_BANNER);
+      } else {
+        setFieldErrors({});
+        setBanner(err.status ? err.message : 'We couldn’t reach the server. Check your connection and try again.');
+      }
       setSubmitting(false);
     }
+  }
+
+  if (done) {
+    return (
+      <AuthLayout homeTo="/dashboard" title="Change password" largeTitle>
+        <div className="space-y-4">
+          <Message type="success">Password updated successfully.</Message>
+          <Link to="/dashboard" className={authButton}>
+            Back to Dashboard
+          </Link>
+        </div>
+      </AuthLayout>
+    );
   }
 
   return (
     <AuthLayout
       homeTo="/dashboard"
-      title="Change your password"
-      subtitle={
-        user && user.mustChangePassword
-          ? 'You must choose a new password before you continue.'
-          : 'Choose a new password for your account.'
+      title="Change password"
+      subtitle="Update the password you use to sign in."
+      largeTitle
+      footer={
+        firstSignIn ? null : (
+          <Link to="/dashboard" className={authLink}>
+            Cancel
+          </Link>
+        )
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-[15px]" noValidate>
+        {firstSignIn && (
+          <Message type="warning">First sign-in: Change your temporary password before continuing.</Message>
+        )}
+        {banner && <Message id={BANNER_ID}>{banner}</Message>}
         <AuthField
           label="Current password"
           id="current"
           type="password"
+          revealable
           autoComplete="current-password"
+          placeholder="Enter current password"
           value={currentPassword}
           onChange={(event) => setCurrentPassword(event.target.value)}
+          error={fieldErrors.current}
         />
         <AuthField
           label="New password"
           id="new"
           type="password"
+          revealable
           autoComplete="new-password"
-          hint="At least 8 characters"
+          placeholder="Enter new password"
+          hint={fieldErrors.next ? undefined : PASSWORD_HINT}
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}
+          error={fieldErrors.next}
         />
         <AuthField
           label="Confirm new password"
           id="confirm"
           type="password"
+          revealable
           autoComplete="new-password"
-          describedBy={error ? ERROR_ID : undefined}
+          placeholder="Re-enter new password"
           value={confirm}
           onChange={(event) => setConfirm(event.target.value)}
+          error={fieldErrors.confirm}
         />
-        {error && (
-          <Message id={ERROR_ID} title="Couldn’t change your password">
-            {error}
-          </Message>
-        )}
         <button type="submit" disabled={submitting} className={authButton}>
-          {submitting ? 'Saving...' : 'Change password'}
+          {submitting ? 'Saving...' : 'Update password'}
         </button>
       </form>
     </AuthLayout>

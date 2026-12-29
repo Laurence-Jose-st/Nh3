@@ -4,6 +4,7 @@ import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLink } from '../components/authStyles';
+import { PASSWORD_HINT, passwordProblem } from '../lib/password';
 import { useAuth } from '../auth/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -26,9 +27,8 @@ export default function SignUp() {
     if (!USERNAME_RE.test(username.trim())) {
       return setError('Username must be 3 to 30 characters: letters, numbers, or underscores.');
     }
-    if (password.length < 8) {
-      return setError('Password must be at least 8 characters.');
-    }
+    const problem = passwordProblem(password);
+    if (problem) return setError(problem);
     if (password !== confirm) {
       return setError('Passwords do not match.');
     }
@@ -74,7 +74,7 @@ export default function SignUp() {
           type="password"
           autoComplete="new-password"
           placeholder="Enter your password"
-          hint="At least 8 characters"
+          hint={PASSWORD_HINT}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
