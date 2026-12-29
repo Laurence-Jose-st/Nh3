@@ -1,3 +1,5 @@
+import Icon from './Icon';
+
 // Grey placeholder shapes shown while data loads. They keep the page layout steady, so nothing jumps
 // when the real content arrives. The pulse is switched off for people who ask for less motion.
 
@@ -15,7 +17,7 @@ export function Loading({ label, className = '', children }) {
   );
 }
 
-const CARD = 'rounded-2xl border border-line bg-white shadow-card';
+const CARD = 'rounded-[20px] border border-line bg-white';
 
 // A card with a title bar and a few lines
 export function CardSkeleton({ lines = 3, className = '' }) {
@@ -32,31 +34,19 @@ export function CardSkeleton({ lines = 3, className = '' }) {
   );
 }
 
-// The sensor cards and the chart of the Dashboard
+// What the Dashboard shows until the first readings arrive
 export function ReadingsSkeleton() {
   return (
-    <Loading label="Loading readings" className="grid gap-6 lg:grid-cols-3">
-      <div className="lg:col-span-3">
-        <Skeleton className="h-7 w-48" />
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <div key={i} className={`${CARD} p-4`}>
-              <Skeleton className="h-4 w-24" />
-              <Skeleton className="mt-4 h-8 w-20" />
-              <Skeleton className="mt-3 h-3 w-28" />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className={`${CARD} p-4 sm:p-6 lg:col-span-2`}>
-        <Skeleton className="h-6 w-40" />
-        <Skeleton className="mt-4 h-56 w-full sm:h-64" />
-      </div>
-      <div className={`${CARD} p-4 sm:p-6`}>
-        <Skeleton className="h-6 w-32" />
-        <div className="mt-4 space-y-3">
+    <Loading label="Loading readings">
+      <div aria-hidden="true" className={`${CARD} px-5 py-8 text-center sm:px-8`}>
+        <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[10px] bg-brand-soft text-brand">
+          <Icon name="trend" className="h-5 w-5" />
+        </span>
+        <p className="mt-3 font-display text-xl font-semibold text-ink">Loading readings</p>
+        <p className="mt-2 text-sm text-muted">Fetching the latest sensor readings.</p>
+        <div className="mt-5 grid grid-cols-3 gap-2">
           {Array.from({ length: 3 }, (_, i) => (
-            <Skeleton key={i} className="h-16 w-full rounded-xl" />
+            <div key={i} className="h-3 rounded-full bg-brand-soft motion-safe:animate-pulse" />
           ))}
         </div>
       </div>

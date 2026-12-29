@@ -1,9 +1,9 @@
 import SelectField from './SelectField';
 
 // Shown only when the user has two or more devices
-export default function DeviceSelect({ devices, value, onChange }) {
+export default function DeviceSelect({ devices, value, onChange, className = '' }) {
   return (
-    <div className="sm:max-w-xs">
+    <div className={className}>
       <SelectField
         label="Device"
         id="device-select"

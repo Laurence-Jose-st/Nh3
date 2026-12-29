@@ -2,38 +2,37 @@ import Icon, { sensorIconName } from './Icon';
 import StatusChip from './StatusChip';
 import { formatValue, sensorInfo } from '../lib/sensors';
 import { STATUS, describeTarget } from '../lib/limits';
-import { timeAgo } from '../lib/format';
 
-// stale = the device is offline, so the value is the last one we received
+// stale = the device is offline, so the value is the last one we received and the chip says Offline
 // status = 'unset' | 'normal' | 'warning' | 'critical' (from the sensor limits)
-export default function SensorCard({ sensorKey, reading, limit, status = 'unset', stale, now }) {
+export default function SensorCard({ sensorKey, reading, limit, status = 'unset', stale }) {
   const info = sensorInfo(sensorKey);
-  const look = STATUS[status];
+  const shown = stale ? 'offline' : status;
+  const look = STATUS[shown];
   return (
-    <li className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
+    <li className="rounded-[20px] border border-line bg-white p-4">
       <div className="flex items-start justify-between gap-2">
         <span
-          className={`flex h-9 w-9 items-center justify-center rounded-[10px] ${look ? look.tile : 'bg-canvas text-muted'}`}
+          className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${look ? look.tile : 'bg-brand-soft text-brand'}`}
         >
-          <Icon name={sensorIconName(sensorKey)} className="h-[18px] w-[18px]" />
+          <Icon name={sensorIconName(sensorKey)} className="h-5 w-5" />
         </span>
-        <StatusChip status={status} />
+        <StatusChip status={shown} />
       </div>
-      <h3 className="mt-4 text-sm font-medium text-muted sm:text-base">{info.label}</h3>
-      <p className={`mt-1 flex items-baseline gap-1.5 ${stale ? 'text-muted' : 'text-ink'}`}>
-        <span className="text-4xl font-bold tracking-tight lg:text-5xl">{formatValue(sensorKey, reading.value)}</span>
-        {info.unit && <span className="text-sm font-medium text-muted sm:text-base">{info.unit}</span>}
+      <h3 className="mt-3 text-sm font-semibold text-ink">{info.label}</h3>
+      <p className="mt-1 flex items-baseline gap-1.5 text-ink">
+        <span className="font-display text-[30px] font-semibold leading-tight sm:text-4xl">
+          {formatValue(sensorKey, reading.value)}
+        </span>
+        {info.unit && <span className="text-xs font-semibold text-muted">{info.unit}</span>}
       </p>
-      <p className="mt-4 text-xs text-muted sm:text-sm">
-        {limit && look ? (
-          <>
-            Target <span className="ml-1 font-medium text-ink">{describeTarget(sensorKey, limit)}</span>
-          </>
+      <p className="mt-3 text-xs text-muted">
+        {limit && (limit.min !== null || limit.max !== null) ? (
+          <>Range: {describeTarget(sensorKey, limit)}</>
         ) : (
           'No limits set'
         )}
       </p>
-      {stale && <p className="mt-1 text-xs text-muted">Last update {timeAgo(reading.recordedAt, now)}</p>}
     </li>
   );
 }

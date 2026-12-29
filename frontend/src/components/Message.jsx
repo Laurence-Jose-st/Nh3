@@ -5,6 +5,7 @@ const STYLES = {
   error: { box: 'bg-danger-bg text-danger-text', title: 'text-danger-title', icon: 'alert' },
   warning: { box: 'bg-warn-bg text-warn-text', title: 'text-warn-text', icon: 'alert' },
   success: { box: 'bg-ok-bg text-ok-text', title: 'text-ok-text', icon: 'check' },
+  neutral: { box: 'bg-neutral-bg text-neutral-text', title: 'text-ink', icon: 'wifioff' },
   info: { box: 'bg-brand-soft text-brand-ink', title: 'text-brand-ink', icon: 'info' },
 };
 
@@ -19,6 +20,11 @@ const ICONS = {
     <>
       <circle cx="12" cy="12" r="10" />
       <path d="m8 12.5 2.8 2.8L16 9.5" />
+    </>
+  ),
+  wifioff: (
+    <>
+      <path d="M12 20h.01M8.5 16.4a5 5 0 0 1 7 0M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-10-3.8M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.8-1.9M2 2l20 20" />
     </>
   ),
   info: (
