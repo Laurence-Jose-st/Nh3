@@ -36,6 +36,10 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
           <Icon name="calendar" className="h-4 w-4" />
           History
         </NavLink>
+        <NavLink to="/alerts" className={link} onClick={onNavigate}>
+          <Icon name="bell" className="h-4 w-4" />
+          Alerts
+        </NavLink>
         <NavLink to="/devices" className={devicesLink} onClick={onNavigate}>
           <Icon name="sensor" className="h-4 w-4" />
           Devices

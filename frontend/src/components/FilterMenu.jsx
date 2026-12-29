@@ -3,7 +3,8 @@ import Icon from './Icon';
 
 // A funnel button that opens a small menu of choices (one can be selected).
 // options = [{ value, label }]. active = tint the button (a filter is on).
-export default function FilterMenu({ label, menuLabel, options, value, onChange, active = false }) {
+// align = which edge of the button the menu lines up with ('left' when the button sits at the left of the page).
+export default function FilterMenu({ label, menuLabel, options, value, onChange, active = false, align = 'right' }) {
   const [open, setOpen] = useState(false);
   const wrapper = useRef(null);
   const button = useRef(null);
@@ -46,7 +47,7 @@ export default function FilterMenu({ label, menuLabel, options, value, onChange,
         <div
           role="menu"
           aria-label={menuLabel}
-          className="absolute right-0 top-full z-10 mt-1 w-48 rounded-xl border border-line bg-white p-1.5 shadow-card"
+          className={`absolute top-full z-10 mt-1 w-48 rounded-xl border border-line bg-white p-1.5 shadow-card ${align === 'left' ? 'left-0' : 'right-0'}`}
         >
           {options.map((option) => (
             <button
