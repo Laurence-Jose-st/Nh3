@@ -46,8 +46,8 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
         </NavLink>
         {isAdmin && (
           <NavLink to="/admin/devices" className={link} onClick={onNavigate}>
-            <Icon name="shield" className="h-4 w-4" />
-            Admin devices
+            <Icon name="sensor" className="h-4 w-4" />
+            Admin Devices
           </NavLink>
         )}
       </nav>
