@@ -37,13 +37,14 @@ function cellText(sensorKey, value) {
   return `${formatValue(sensorKey, value)}${unit ? ` ${unit}` : ''}`;
 }
 
-// Short form for the phone list, where there is no column heading: "pH 7.2", "58 % humidity"
+// Short form for the phone list, where there is no column heading: "pH 7.2", "58 % humidity", "0.12 mg/L ammonia"
 function phoneText(sensorKey, value) {
   const text = cellText(sensorKey, value);
   if (text === '—') return text;
   if (sensorKey === 'ph') return `pH ${text}`;
   if (sensorKey === 'humidity') return `${text} humidity`;
   if (sensorKey === 'chlorine') return `${text} chlorine`;
+  if (sensorKey === 'ammonia') return `${text} ammonia`;
   return text;
 }
 
@@ -255,11 +256,10 @@ function HistoryBody({ device, sensorKeys }) {
                   <li key={row.recordedAt} className="flex items-start justify-between gap-3 py-4">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink">{formatStamp(row.recordedAt)}</p>
-                      <p className="mt-2 flex flex-wrap gap-x-1.5 text-xs leading-5 text-muted">
-                        {sensorKeys.map((key, index) => (
+                      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-5 text-muted">
+                        {sensorKeys.map((key) => (
                           <span key={key} className="whitespace-nowrap">
                             {phoneText(key, row.values[key])}
-                            {index < sensorKeys.length - 1 && <span aria-hidden="true"> ·</span>}
                           </span>
                         ))}
                       </p>
