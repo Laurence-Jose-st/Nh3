@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
 import Icon from './Icon';
@@ -18,6 +18,10 @@ const LABEL = 'px-3 text-xs font-medium uppercase tracking-[0.04em] text-muted';
 function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
   const { user, logout } = useAuth();
   const isAdmin = user.role === 'admin';
+  const { pathname } = useLocation();
+  // The Devices page, a device's settings and the setup steps all belong to "Devices"
+  const devicesLink = ({ isActive }) =>
+    `${ROW} ${isActive || pathname.startsWith('/add-device') ? 'bg-brand-soft text-brand-ink' : 'text-ink hover:bg-canvas'}`;
   const showPicker = Array.isArray(devices) && devices.length > 1;
 
   return (
@@ -32,9 +36,9 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
           <Icon name="calendar" className="h-4 w-4" />
           History
         </NavLink>
-        <NavLink to="/settings" className={link} onClick={onNavigate}>
-          <Icon name="settings" className="h-4 w-4" />
-          Settings
+        <NavLink to="/devices" className={devicesLink} onClick={onNavigate}>
+          <Icon name="sensor" className="h-4 w-4" />
+          Devices
         </NavLink>
         {isAdmin && (
           <NavLink to="/admin/devices" className={link} onClick={onNavigate}>
@@ -54,10 +58,6 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
         <p className="px-3 pb-1 text-xs text-muted">
           Signed in as <span className="font-semibold text-ink">{user.username}</span>
         </p>
-        <NavLink to="/add-device" className={link} onClick={onNavigate}>
-          <Icon name="plus" className="h-4 w-4" />
-          Add device
-        </NavLink>
         <NavLink to="/change-password" className={link} onClick={onNavigate}>
           <Icon name="lock" className="h-4 w-4" />
           Change password

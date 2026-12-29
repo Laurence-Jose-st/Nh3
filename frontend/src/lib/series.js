@@ -1,3 +1,5 @@
+import { CLOCK_OPTIONS } from './format';
+
 export const RANGES = [
   { key: '1h', label: '1 hour' },
   { key: '6h', label: '6 hours' },
@@ -40,11 +42,12 @@ export function axisTicks(fromMs, toMs, count = 4) {
 export function formatTick(ms, rangeKey) {
   const date = new Date(ms);
   if (rangeKey === '7d') return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('en-US', CLOCK_OPTIONS);
 }
 
 export function formatTooltipTime(ms) {
-  return new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const date = new Date(ms);
+  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString('en-US', CLOCK_OPTIONS)}`;
 }
 
 // 900 -> "15 minutes", 3600 -> "hour"

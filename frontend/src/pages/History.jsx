@@ -235,7 +235,7 @@ function HistoryBody({ device, sensorKeys }) {
                   <tbody className="divide-y divide-line">
                     {data.rows.map((row) => (
                       <tr key={row.recordedAt}>
-                        <td className="whitespace-nowrap px-3 py-4 text-ink">{formatStamp(row.recordedAt, { twelveHour: true })}</td>
+                        <td className="whitespace-nowrap px-3 py-4 text-ink">{formatStamp(row.recordedAt)}</td>
                         {sensorKeys.map((key) => (
                           <td key={key} className="whitespace-nowrap px-3 py-4 text-ink">
                             {cellText(key, row.values[key])}
@@ -254,7 +254,7 @@ function HistoryBody({ device, sensorKeys }) {
                 {data.rows.map((row) => (
                   <li key={row.recordedAt} className="flex items-start justify-between gap-3 py-4">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink">{formatStamp(row.recordedAt, { twelveHour: true })}</p>
+                      <p className="text-sm font-semibold text-ink">{formatStamp(row.recordedAt)}</p>
                       <p className="mt-2 flex flex-wrap gap-x-1.5 text-xs leading-5 text-muted">
                         {sensorKeys.map((key, index) => (
                           <span key={key} className="whitespace-nowrap">

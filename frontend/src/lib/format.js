@@ -12,13 +12,16 @@ export function timeAgo(value, now = Date.now()) {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
-// "10:42" in the user's own time zone
+// The one clock format of the whole website: 12-hour with AM or PM, for example "6:20 PM"
+export const CLOCK_OPTIONS = { hour: 'numeric', minute: '2-digit', hour12: true };
+
+// "10:42 AM" in the user's own time zone
 export function formatClock(value) {
   if (!value) return '';
-  return new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return new Date(value).toLocaleTimeString('en-US', CLOCK_OPTIONS);
 }
 
-// "Today, 10:42", "Yesterday, 10:42" or "Dec 26, 10:42" in the user's own time zone
+// "Today, 10:42 AM", "Yesterday, 10:42 AM" or "Dec 26, 10:42 AM" in the user's own time zone
 export function formatWhen(value, now = Date.now()) {
   if (!value) return '';
   const date = new Date(value);
@@ -33,13 +36,10 @@ export function formatWhen(value, now = Date.now()) {
 // Same rule as the backend: 3 to 32 characters, letters, numbers or dashes
 export const DEVICE_CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
 
-// "Dec 29 · 12:00" (24-hour clock), or "Dec 29 · 6:20 PM" with { twelveHour: true }, in the user's own time zone
-export function formatStamp(value, { twelveHour = false } = {}) {
+// "Dec 29 · 6:20 PM" in the user's own time zone
+export function formatStamp(value) {
   if (!value) return '';
   const date = new Date(value);
   const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const time = twelveHour
-    ? date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-    : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${day} · ${time}`;
+  return `${day} · ${formatClock(value)}`;
 }

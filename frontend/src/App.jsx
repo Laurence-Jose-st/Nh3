@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { GuestRoute, RequireAdmin, RequireAuth } from './auth/RouteGuards';
 import Login from './pages/Login';
 import SignUp from './pages/SignUp';
@@ -6,8 +6,16 @@ import ChangePassword from './pages/ChangePassword';
 import Dashboard from './pages/Dashboard';
 import AddDevice from './pages/AddDevice';
 import History from './pages/History';
-import Settings from './pages/Settings';
+import Devices from './pages/Devices';
+import DeviceSettings from './pages/DeviceSettings';
 import AdminDevices from './pages/AdminDevices';
+
+// The old /settings address (an old bookmark, or /settings?device=CODE) leads to the Devices page
+function OldSettingsRedirect() {
+  const [params] = useSearchParams();
+  const code = params.get('device');
+  return <Navigate to={code ? `/devices/${encodeURIComponent(code)}/settings` : '/devices'} replace />;
+}
 
 export default function App() {
   return (
@@ -18,7 +26,9 @@ export default function App() {
       <Route path="/change-password" element={<RequireAuth><ChangePassword /></RequireAuth>} />
       <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/history" element={<RequireAuth><History /></RequireAuth>} />
-      <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
+      <Route path="/devices" element={<RequireAuth><Devices /></RequireAuth>} />
+      <Route path="/devices/:deviceCode/settings" element={<RequireAuth><DeviceSettings /></RequireAuth>} />
+      <Route path="/settings" element={<RequireAuth><OldSettingsRedirect /></RequireAuth>} />
       <Route path="/add-device" element={<RequireAuth><AddDevice /></RequireAuth>} />
       <Route
         path="/admin/devices"
