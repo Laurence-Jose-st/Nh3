@@ -56,7 +56,7 @@ export default function SignUp() {
         </>
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <AuthField
           label="Username"
           id="username"

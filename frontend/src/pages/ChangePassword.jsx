@@ -54,7 +54,7 @@ export default function ChangePassword() {
           : 'Choose a new password for your account.'
       }
     >
-      <form onSubmit={handleSubmit} className="space-y-[18px]" noValidate>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         <AuthField
           label="Current password"
           id="current"

@@ -1,38 +1,39 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource/poppins/600.css";
 
-/* Design tokens. The blue, yellow and white come from the amoNHa logo ("Sunny pool"). Change a value here to change it everywhere. */
+/* Design tokens, copied from the "UI components" frame in Figma. Change a value here to change it everywhere. */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Page titles (for example "Sign in") */
+  --font-display: "Poppins", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f6f9fe;
-  --color-ink: #0f2342;
-  --color-muted: #51607a;
-  --color-line: #dde6f3;
+  --color-canvas: #f4f8fe;
+  --color-ink: #0f2a52;
+  --color-muted: #4f6283;
+  --color-line: #dce7f5;
 
   --color-brand: #1e6fe0;
-  --color-brand-dark: #1558ba;
-  --color-brand-soft: #e7f0fd; /* light tint behind brand-coloured items */
-  --color-brand-ink: #124c9e; /* text on brand-soft */
-  --color-sun: #ffd93d; /* the logo yellow: logo and sign in panel only, so it is not mistaken for a warning */
+  --color-brand-dark: #1558ba; /* hover on brand buttons */
+  --color-brand-soft: #e8f2ff; /* light tint behind brand-coloured items, for example the "Sample data" pill */
+  --color-brand-ink: #1557b1; /* text on brand-soft, and the small label above a page title */
+  --color-sun: #ffd93d; /* the logo yellow, also the yellow button */
 
-  --color-danger-border: #d76861;
-  --color-danger-bg: #fcebe9;
-  --color-danger-title: #a13630;
-  --color-danger-text: #8c342e;
+  --color-neutral-bg: #eaeef5; /* Offline, Pending and disabled buttons */
+  --color-neutral-text: #4f6283;
 
-  --color-panel: #1558ba;
-  --color-panel-pill: #2b6fd6;
-  --color-hero-sub: #d6e5fb;
-  --color-hero-label: #d6e5fb;
+  --color-danger-border: #a3271f;
+  --color-danger-bg: #fde7e5;
+  --color-danger-title: #a3271f;
+  --color-danger-text: #a3271f;
 
-  --color-ok-bg: #e3f3ee;
-  --color-ok-text: #14574f;
-  --color-warn-bg: #fdefcf;
-  --color-warn-text: #7a4f00;
+  --color-ok-bg: #e3f5ea;
+  --color-ok-text: #11663a;
+  --color-warn-bg: #fff0c2;
+  --color-warn-text: #7a5200;
   --color-warn-line: #d9a13c;
-  --color-crit-bg: #fbe4e1;
-  --color-crit-text: #a13630;
+  --color-crit-bg: #fde7e5;
+  --color-crit-text: #a3271f;
 
-  --shadow-card: 0 6px 18px rgb(15 35 66 / 0.07);
+  --shadow-card: 0 6px 18px rgb(15 42 82 / 0.07);
 }
