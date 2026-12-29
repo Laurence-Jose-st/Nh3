@@ -74,6 +74,7 @@ export default function Login() {
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
+          placeholder="Enter your username"
           invalid={Boolean(error && error.credentials)}
           describedBy={error ? ERROR_ID : undefined}
           value={username}
@@ -84,6 +85,7 @@ export default function Login() {
           id="password"
           type="password"
           autoComplete="current-password"
+          placeholder="Enter your password"
           invalid={Boolean(error && error.credentials)}
           describedBy={error ? ERROR_ID : undefined}
           value={password}
