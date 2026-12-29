@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { GuestRoute, RequireAdmin, RequireAuth } from './auth/RouteGuards';
+import Landing from './pages/Landing';
 import Login from './pages/Login';
 import SignUp from './pages/SignUp';
 import ChangePassword from './pages/ChangePassword';
@@ -20,6 +21,8 @@ function OldSettingsRedirect() {
 export default function App() {
   return (
     <Routes>
+      {/* Visitors see the landing page; a signed-in user is sent on to the Dashboard */}
+      <Route path="/" element={<GuestRoute><Landing /></GuestRoute>} />
       <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
       {/* New users go straight to device setup after signing up */}
       <Route path="/signup" element={<GuestRoute redirectTo="/add-device"><SignUp /></GuestRoute>} />
