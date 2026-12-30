@@ -75,6 +75,14 @@ function normalizeEmail(value) {
   return email.length <= 254 && EMAIL_RE.test(email) ? email : '';
 }
 
+// Default profile pictures: 12 faces, stored as the keys a1 to a12
+const AVATAR_COUNT = 12;
+const AVATAR_KEYS = Array.from({ length: AVATAR_COUNT }, (_, i) => `a${i + 1}`);
+// An account that has not chosen one gets a steady default from its id, so it never changes by itself
+function defaultAvatar(id) {
+  return AVATAR_KEYS[Number(id) % AVATAR_COUNT];
+}
+
 function publicUser(row) {
   return {
     id: String(row.id),
@@ -82,10 +90,16 @@ function publicUser(row) {
     emailVerified: Boolean(row.email_verified_at),
     role: row.role,
     mustChangePassword: row.must_change_password,
+    displayName: row.display_name || null,
+    timeZone: row.time_zone || null,
+    avatar: row.avatar || defaultAvatar(row.id),
+    // true once the one-time profile step was saved or skipped
+    profileDone: Boolean(row.profile_done_at),
   };
 }
 
-const USER_COLUMNS = 'id, email, email_verified_at, role, must_change_password';
+const USER_COLUMNS =
+  'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at';
 
 // ---------- Links sent by email ----------
 // The token is random and shown only inside the email. Only its hash is stored, and each token works once.
@@ -532,6 +546,72 @@ router.get('/me', requireAuth, async (req, res) => {
   } catch (err) {
     console.error('GET /me failed:', err.message);
     res.status(500).json({ error: 'Could not load the account' });
+  }
+});
+
+// ---------- Profile ----------
+const NAME_MAX = 40;
+
+function validTimeZone(value) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Saves the profile, or skips the one-time profile step ({ skip: true }). Either way the step counts as done.
+// Only the fields that are sent change. An empty display name or time zone clears it.
+router.post('/profile', requireAuth, authLimiter, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const sets = ['profile_done_at = coalesce(profile_done_at, now())'];
+    const values = [];
+    const add = (column, value) => {
+      values.push(value);
+      sets.push(`${column} = $${values.length}`);
+    };
+
+    if (body.skip !== true) {
+      if (body.displayName !== undefined) {
+        if (body.displayName !== null && typeof body.displayName !== 'string') {
+          return res.status(400).json({ error: 'Enter a name.', field: 'displayName' });
+        }
+        // Collapse runs of spaces; control characters (including line breaks) are not allowed
+        const name = (body.displayName || '').replace(/\s+/g, ' ').trim();
+        if (/[\u0000-\u001f\u007f]/.test(name) || /[<>]/.test(name)) {
+          return res.status(400).json({ error: 'The name has characters that are not allowed.', field: 'displayName' });
+        }
+        if ([...name].length > NAME_MAX) {
+          return res.status(400).json({ error: `Use ${NAME_MAX} characters or fewer.`, field: 'displayName' });
+        }
+        add('display_name', name || null);
+      }
+      if (body.timeZone !== undefined) {
+        if (body.timeZone === null || body.timeZone === '') add('time_zone', null);
+        else if (validTimeZone(body.timeZone)) add('time_zone', body.timeZone);
+        else return res.status(400).json({ error: 'Choose a time zone from the list.', field: 'timeZone' });
+      }
+      if (body.avatar !== undefined) {
+        if (!AVATAR_KEYS.includes(body.avatar)) {
+          return res.status(400).json({ error: 'Choose one of the pictures.', field: 'avatar' });
+        }
+        add('avatar', body.avatar);
+      }
+    }
+
+    values.push(req.user.id);
+    const { rows } = await db.query(
+      `update users set ${sets.join(', ')} where id = $${values.length} returning ${USER_COLUMNS}`,
+      values
+    );
+    if (!rows[0]) return res.status(401).json({ error: 'Account no longer exists' });
+    res.json({ user: publicUser(rows[0]) });
+  } catch (err) {
+    console.error('Saving the profile failed:', err.message);
+    res.status(500).json({ error: 'Could not save the profile' });
   }
 });
 

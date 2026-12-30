@@ -16,6 +16,11 @@ export default function ChangePassword() {
   usePageTitle('Change password');
   const { user, applySession } = useAuth();
   const firstSignIn = Boolean(user && user.mustChangePassword);
+  // Remembered from the first render: saving clears mustChangePassword, but this page was still the forced first step
+  const [wasFirstSignIn] = useState(firstSignIn);
+  // From the Profile page the person goes back there; the forced first-sign-in change leads on to the Dashboard
+  const backTo = wasFirstSignIn ? '/dashboard' : '/profile';
+  const backLabel = wasFirstSignIn ? 'Back to Dashboard' : 'Back to Profile';
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -65,8 +70,8 @@ export default function ChangePassword() {
       <AuthLayout homeTo="/dashboard" title="Change password" largeTitle>
         <div className="space-y-4">
           <Message type="success">Password updated successfully.</Message>
-          <Link to="/dashboard" className={authButton}>
-            Back to Dashboard
+          <Link to={backTo} className={authButton}>
+            {backLabel}
           </Link>
         </div>
       </AuthLayout>
@@ -81,7 +86,7 @@ export default function ChangePassword() {
       largeTitle
       footer={
         firstSignIn ? null : (
-          <Link to="/dashboard" className={authLink}>
+          <Link to="/profile" className={authLink}>
             Cancel
           </Link>
         )

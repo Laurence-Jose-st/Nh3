@@ -58,6 +58,13 @@ export default function AuthProvider({ children }) {
     }
   }, []);
 
+  // Saves the profile (display name, time zone, picture) or skips the one-time step with { skip: true }
+  const updateProfile = useCallback(async (fields) => {
+    const data = await api('/api/auth/profile', { method: 'POST', body: fields });
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api('/api/auth/logout', {
@@ -85,8 +92,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser }),
-    [user, status, login, signup, logout, clearSession, applySession, reloadUser]
+    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile }),
+    [user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

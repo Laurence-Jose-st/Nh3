@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import Avatar from './Avatar';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
 import Icon from './Icon';
@@ -62,12 +63,31 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
       )}
 
       <div className="mt-auto space-y-1.5 border-t border-line pt-4">
-        <p className="px-3 pb-1 text-xs text-muted">
-          Signed in as <span className="break-words font-semibold text-ink">{user.email}</span>
-        </p>
-        <NavLink to="/change-password" className={link} onClick={onNavigate}>
-          <Icon name="lock" className="h-4 w-4" />
-          Change password
+        {/* The picture and name lead to the Profile page */}
+        <NavLink
+          to="/profile"
+          onClick={onNavigate}
+          aria-label={`Profile: ${user.displayName || user.email}`}
+          className={({ isActive }) =>
+            `flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand ${
+              isActive ? 'bg-brand-soft' : 'hover:bg-canvas'
+            }`
+          }
+        >
+          <Avatar avatar={user.avatar} size="h-9 w-9" />
+          <span className="min-w-0 flex-1 text-xs text-muted">
+            {user.displayName ? (
+              <>
+                <span className="block break-words text-sm font-semibold text-ink">{user.displayName}</span>
+                <span className="block break-words">{user.email}</span>
+              </>
+            ) : (
+              <>
+                Signed in as <span className="break-words font-semibold text-ink">{user.email}</span>
+              </>
+            )}
+          </span>
+          <Icon name="chevron" className="h-4 w-4 shrink-0 -rotate-90 text-muted" />
         </NavLink>
         <button type="button" className={`${ROW} text-ink hover:bg-canvas`} onClick={() => setConfirmingSignOut(true)}>
           <Icon name="logout" className="h-4 w-4" />

@@ -17,6 +17,11 @@ export function RequireAuth({ children }) {
   if (user.mustChangePassword && location.pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />;
   }
+  // After the first verified sign-in the one-time profile step comes once (it can be skipped).
+  // Strictly false: a user object without the field never triggers it.
+  if (user.emailVerified && user.profileDone === false && location.pathname !== '/profile/setup') {
+    return <Navigate to="/profile/setup" replace state={{ from: location }} />;
+  }
   return children;
 }
 

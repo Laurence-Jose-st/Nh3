@@ -139,3 +139,12 @@ alter table email_tokens enable row level security;
 -- Safe to run again. Sessions that already exist count as remembered, as they were before.
 -- ============================================================
 alter table refresh_tokens add column if not exists remember boolean not null default true;
+
+-- ============================================================
+-- M7: profile (US-20)
+-- Safe to run again. profile_done_at is set when the one-time profile step is saved or skipped.
+-- ============================================================
+alter table users add column if not exists display_name    text;
+alter table users add column if not exists time_zone       text;
+alter table users add column if not exists avatar          text;
+alter table users add column if not exists profile_done_at timestamptz;
