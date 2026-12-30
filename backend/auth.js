@@ -12,7 +12,10 @@ if (!process.env.JWT_SECRET) {
 
 // ---------- Settings ----------
 const ACCESS_TTL = process.env.ACCESS_TOKEN_TTL || '15m'; // short-lived, kept in browser memory
-const REFRESH_DAYS = Number(process.env.REFRESH_TOKEN_DAYS) || 7; // long-lived, HttpOnly cookie
+// "Stay signed in on this device" ticked: the cookie lasts this many days (counted from the last visit).
+const REMEMBER_DAYS = Number(process.env.REFRESH_TOKEN_DAYS) || 30;
+// Not ticked: a session cookie (gone when the browser closes) and a server limit of this many hours.
+const SESSION_HOURS = Number(process.env.SESSION_TOKEN_HOURS) || 24;
 const BCRYPT_ROUNDS = 12;
 const COOKIE_NAME = 'refresh_token';
 // Tokens are signed with one fixed algorithm and tied to this app, so a token made for
@@ -32,10 +35,10 @@ const clearCookieOptions = {
   sameSite,
   path: '/api/auth', // the browser only sends this cookie to the auth routes
 };
-const cookieOptions = {
-  ...clearCookieOptions,
-  maxAge: REFRESH_DAYS * 24 * 60 * 60 * 1000,
-};
+// A remembered session gets a cookie with an age. Without it the browser drops the cookie when it closes.
+function cookieOptionsFor(remember) {
+  return remember ? { ...clearCookieOptions, maxAge: REMEMBER_DAYS * 24 * 60 * 60 * 1000 } : { ...clearCookieOptions };
+}
 
 // One @, no spaces, a dot in the domain. Real proof is the verification email, so this only catches typos.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -140,15 +143,28 @@ function signAccessToken(user) {
   );
 }
 
-async function issueRefreshToken(res, userId) {
+// remember = the person ticked "Stay signed in on this device". The choice is kept each time the session refreshes.
+async function issueRefreshToken(res, userId, remember) {
   const token = crypto.randomBytes(48).toString('hex');
-  const expiresAt = new Date(Date.now() + REFRESH_DAYS * 24 * 60 * 60 * 1000);
+  const lifetimeMs = remember ? REMEMBER_DAYS * 24 * 60 * 60 * 1000 : SESSION_HOURS * 60 * 60 * 1000;
+  const expiresAt = new Date(Date.now() + lifetimeMs);
   // Only a hash is stored, so a database leak does not expose usable tokens.
   await db.query(
-    'insert into refresh_tokens (user_id, token_hash, expires_at) values ($1, $2, $3)',
-    [userId, sha256(token), expiresAt.toISOString()]
+    'insert into refresh_tokens (user_id, token_hash, expires_at, remember) values ($1, $2, $3, $4)',
+    [userId, sha256(token), expiresAt.toISOString(), Boolean(remember)]
   );
-  res.cookie(COOKIE_NAME, token, cookieOptions);
+  res.cookie(COOKIE_NAME, token, cookieOptionsFor(remember));
+}
+
+// Whether the session in this request's cookie was a remembered one (false when there is none)
+async function currentSessionRemembered(req) {
+  const token = req.cookies && req.cookies[COOKIE_NAME];
+  if (!token) return false;
+  const { rows } = await db.query(
+    'select remember from refresh_tokens where token_hash = $1 and revoked_at is null',
+    [sha256(token)]
+  );
+  return rows[0] ? rows[0].remember : false;
 }
 
 function clearRefreshCookie(res) {
@@ -270,7 +286,7 @@ router.post('/signup', authLimiter, async (req, res) => {
 
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email: rawEmail, password } = req.body || {};
+    const { email: rawEmail, password, remember } = req.body || {};
     const email = normalizeEmail(rawEmail);
     if (!email || typeof password !== 'string') {
       return res.status(400).json({ error: 'Email and password are required' });
@@ -287,7 +303,8 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    await issueRefreshToken(res, user.id);
+    // Only a real true counts; anything else (missing, "true" as text) means "not remembered"
+    await issueRefreshToken(res, user.id, remember === true);
     res.json({ accessToken: signAccessToken(user), user: publicUser(user) });
   } catch (err) {
     console.error('Login failed:', err.message);
@@ -433,7 +450,7 @@ router.post('/refresh', requireCsrfHeader, async (req, res) => {
     if (!token) return res.status(401).json({ error: 'Not logged in' });
 
     const { rows } = await db.query(
-      'select id, user_id, expires_at, revoked_at from refresh_tokens where token_hash = $1',
+      'select id, user_id, expires_at, revoked_at, remember from refresh_tokens where token_hash = $1',
       [sha256(token)]
     );
     const row = rows[0];
@@ -480,7 +497,7 @@ router.post('/refresh', requireCsrfHeader, async (req, res) => {
       return res.status(401).json({ error: 'Account no longer exists' });
     }
 
-    await issueRefreshToken(res, user.id);
+    await issueRefreshToken(res, user.id, row.remember);
     res.json({ accessToken: signAccessToken(user), user: publicUser(user) });
   } catch (err) {
     console.error('Refresh failed:', err.message);
@@ -535,6 +552,8 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
     }
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    // Read before the sessions are ended below: this device keeps the choice it made at sign in
+    const remember = await currentSessionRemembered(req);
     await db.query(
       'update users set password_hash = $1, must_change_password = false where id = $2',
       [newHash, user.id]
@@ -545,7 +564,7 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
       [user.id]
     );
     // This device stays signed in: it gets a fresh session. Every other device must log in again.
-    await issueRefreshToken(res, user.id);
+    await issueRefreshToken(res, user.id, remember);
     const updated = { ...user, must_change_password: false };
     res.json({ accessToken: signAccessToken(updated), user: publicUser(updated) });
   } catch (err) {

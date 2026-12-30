@@ -133,3 +133,9 @@ create table if not exists email_tokens (
 );
 create index if not exists email_tokens_user_purpose_idx on email_tokens (user_id, purpose, created_at desc);
 alter table email_tokens enable row level security;
+
+-- ============================================================
+-- M6: "Stay signed in on this device" (US-19)
+-- Safe to run again. Sessions that already exist count as remembered, as they were before.
+-- ============================================================
+alter table refresh_tokens add column if not exists remember boolean not null default true;

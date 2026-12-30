@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import SignOutDialog from './SignOutDialog';
 import { useAuth } from '../auth/useAuth';
 
 const ITEM =
@@ -8,8 +9,9 @@ const ITEM =
 
 // Avatar button that opens a small panel: Add device, Admin, Change password, Log out.
 export default function UserMenu() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const wrapper = useRef(null);
   const button = useRef(null);
   const isAdmin = user.role === 'admin';
@@ -72,11 +74,19 @@ export default function UserMenu() {
           <Link to="/change-password" className={ITEM} onClick={() => setOpen(false)}>
             Change password
           </Link>
-          <button type="button" className={ITEM} onClick={logout}>
+          <button
+            type="button"
+            className={ITEM}
+            onClick={() => {
+              setOpen(false);
+              setConfirmingSignOut(true);
+            }}
+          >
             Log out
           </button>
         </div>
       )}
+      {confirmingSignOut && <SignOutDialog onClose={() => setConfirmingSignOut(false)} />}
     </div>
   );
 }

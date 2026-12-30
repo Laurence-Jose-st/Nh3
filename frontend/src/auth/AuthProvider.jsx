@@ -26,10 +26,11 @@ export default function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async (email, password) => {
+  // remember = "Stay signed in on this device" was ticked (the session then lasts 30 days)
+  const login = useCallback(async (email, password, remember = false) => {
     const data = await api('/api/auth/login', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, remember: remember === true },
       auth: false,
     });
     setAccessToken(data.accessToken);
