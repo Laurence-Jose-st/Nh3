@@ -15,6 +15,7 @@ export default function Login() {
   const { login } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState('');
+  const [remember, setRemember] = useState(false); // "Stay signed in on this device", off unless chosen
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null); // { title, message, credentials }
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +39,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       // On success the route guard moves the user on to the app
-      await login(email.trim(), password);
+      await login(email.trim(), password, remember);
     } catch (err) {
       const wrongCredentials = err.status === 401;
       setError({
@@ -99,11 +100,21 @@ export default function Login() {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-        <p className="text-right text-sm">
-          <Link to="/forgot-password" className={authLink}>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+          <label htmlFor="remember" className="flex min-h-11 cursor-pointer items-center gap-2 text-ink">
+            <input
+              id="remember"
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              className="h-5 w-5 shrink-0 cursor-pointer rounded border-line accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            />
+            Stay signed in on this device
+          </label>
+          <Link to="/forgot-password" className={`${authLink} inline-flex min-h-11 items-center`}>
             Forgot password?
           </Link>
-        </p>
+        </div>
         <button type="submit" disabled={submitting} className={authButton}>
           {submitting ? 'Signing in...' : error ? 'Try again' : 'Sign in'}
         </button>

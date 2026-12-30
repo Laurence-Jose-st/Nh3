@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
 import Icon from './Icon';
+import SignOutDialog from './SignOutDialog';
 import VerifyBanner from './VerifyBanner';
 import { APP_NAME } from '../config';
 import { useAuth } from '../auth/useAuth';
@@ -17,7 +18,8 @@ const LABEL = 'px-3 text-xs font-medium uppercase tracking-[0.04em] text-muted';
 // The sidebar: pages, the device picker (only with two or more devices), then the account links.
 // onNavigate closes the phone menu after a tap.
 function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const isAdmin = user.role === 'admin';
   const { pathname } = useLocation();
   // The Devices page, a device's settings and the setup steps all belong to "Devices"
@@ -67,11 +69,12 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
           <Icon name="lock" className="h-4 w-4" />
           Change password
         </NavLink>
-        <button type="button" className={`${ROW} text-ink hover:bg-canvas`} onClick={logout}>
+        <button type="button" className={`${ROW} text-ink hover:bg-canvas`} onClick={() => setConfirmingSignOut(true)}>
           <Icon name="logout" className="h-4 w-4" />
           Sign out
         </button>
       </div>
+      {confirmingSignOut && <SignOutDialog onClose={() => setConfirmingSignOut(false)} />}
     </div>
   );
 }
