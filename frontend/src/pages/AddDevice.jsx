@@ -60,7 +60,6 @@ export default function AddDevice() {
     <AppShell>
       <div className="space-y-4 sm:space-y-6">
         <PageHeading
-          eyebrow="Sensor management"
           title="Device setup"
           subtitle="Connect an amoNHa sensor to this workspace."
         />

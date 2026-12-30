@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import FilterMenu from '../components/FilterMenu';
 import Icon, { sensorIconName } from '../components/Icon';
+import ListboxSelect from '../components/ListboxSelect';
 import Message from '../components/Message';
 import PageHeading from '../components/PageHeading';
 import { AlertsSkeleton, CardSkeleton, Loading } from '../components/Skeleton';
@@ -35,21 +36,15 @@ function DevicePicker({ devices, value, onChange }) {
     );
   }
   return (
-    <label className="relative flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-white pl-3 pr-9 text-sm sm:max-w-[262px]">
-      <span className="text-muted">Device</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-full min-w-0 flex-1 appearance-none bg-transparent font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand"
-      >
-        {devices.map((device) => (
-          <option key={device.deviceCode} value={device.deviceCode}>
-            {device.name || device.deviceCode}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevron" className="pointer-events-none absolute right-3 h-4 w-4 text-muted" />
-    </label>
+    <ListboxSelect
+      variant="inline"
+      label="Device"
+      id="alerts-device"
+      value={value}
+      onChange={onChange}
+      options={devices.map((device) => ({ value: device.deviceCode, label: device.name || device.deviceCode }))}
+      className="flex-1 sm:max-w-[262px]"
+    />
   );
 }
 
@@ -125,7 +120,6 @@ function AlertsBody({ devices, device, onSelectDevice }) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeading
-        eyebrow="Notifications"
         title="Alerts"
         subtitle="Review warnings and critical events from your devices."
         compact
@@ -206,7 +200,6 @@ export default function Alerts() {
       ) : (
         <div className="space-y-6">
           <PageHeading
-            eyebrow="Notifications"
             title="Alerts"
             subtitle="Review warnings and critical events from your devices."
             compact

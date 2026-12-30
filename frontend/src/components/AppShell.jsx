@@ -67,7 +67,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
         <NavLink
           to="/profile"
           onClick={onNavigate}
-          aria-label={`Profile: ${user.displayName || user.email}`}
+          aria-label={`${user.displayName ? `${user.displayName} ${user.email}` : `Signed in as ${user.email}`}, open profile`}
           className={({ isActive }) =>
             `flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand ${
               isActive ? 'bg-brand-soft' : 'hover:bg-canvas'
@@ -110,7 +110,8 @@ export default function AppShell({ children, devices, selectedCode, onSelectDevi
   useEffect(() => {
     if (!menuOpen) return undefined;
     function onKeyDown(event) {
-      if (event.key === 'Escape') {
+      // A dialog opened from the menu (Sign out) takes the Escape key first; the menu stays open behind it
+      if (event.key === 'Escape' && !document.querySelector('[role="alertdialog"]')) {
         setMenuOpen(false);
         if (menuButton.current) menuButton.current.focus();
       }
@@ -145,16 +146,17 @@ export default function AppShell({ children, devices, selectedCode, onSelectDevi
       </header>
 
       {menuOpen && (
-        <div
+        <aside
           id="mobile-menu"
+          aria-label="Menu"
           className="fixed inset-x-0 bottom-0 top-16 z-20 overflow-y-auto bg-white p-4 sm:top-[72px] md:hidden"
         >
           <SidebarContent {...sidebar} onNavigate={() => setMenuOpen(false)} />
-        </div>
+        </aside>
       )}
 
       <div className="md:flex">
-        <aside className="hidden w-[232px] shrink-0 border-r border-line bg-white p-4 md:sticky md:top-[72px] md:block md:h-[calc(100dvh-72px)] md:overflow-y-auto">
+        <aside aria-label="Sidebar" className="hidden w-[232px] shrink-0 border-r border-line bg-white p-4 md:sticky md:top-[72px] md:block md:h-[calc(100dvh-72px)] md:overflow-y-auto">
           <SidebarContent {...sidebar} />
         </aside>
         <main className="min-w-0 flex-1 px-5 pb-12 pt-8 sm:px-6 md:px-8 md:pt-10">

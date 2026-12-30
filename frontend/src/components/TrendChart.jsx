@@ -16,7 +16,7 @@ function Segmented({ label, options, value, onChange, className = '' }) {
           key={option.key}
           type="button"
           aria-pressed={option.key === value}
-          aria-label={option.name}
+          aria-label={`${option.text} (${option.name})`}
           onClick={() => onChange(option.key)}
           className={`min-h-11 flex-1 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand sm:flex-none sm:px-4 ${
             option.key === value ? 'bg-white text-brand shadow-sm' : 'text-muted hover:text-ink'

@@ -4,7 +4,7 @@ import Avatar from '../components/Avatar';
 import AuthLayout from '../components/AuthLayout';
 import Message from '../components/Message';
 import ProfileForm from '../components/ProfileForm';
-import { authButton, authLink } from '../components/authStyles';
+import { authButton, authLinkBlock } from '../components/authStyles';
 import { btnSecondary } from '../components/buttons';
 import { useAuth } from '../auth/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -38,7 +38,7 @@ export default function Profile() {
       title="Profile"
       largeTitle
       footer={
-        <Link to="/dashboard" className={authLink}>
+        <Link to="/dashboard" className={authLinkBlock}>
           Back to Dashboard
         </Link>
       }

@@ -107,7 +107,7 @@ export default function Login() {
               type="checkbox"
               checked={remember}
               onChange={(event) => setRemember(event.target.checked)}
-              className="h-5 w-5 shrink-0 cursor-pointer rounded border-line accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="h-5 w-5 shrink-0 cursor-pointer rounded border-field accent-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             />
             Stay signed in on this device
           </label>

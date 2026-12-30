@@ -122,7 +122,7 @@ export default function Landing() {
 
         <section aria-labelledby="hero-heading" className={`${WRAP} grid gap-8 pb-8 pt-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_480px] lg:items-center lg:gap-12 lg:pb-[52px] lg:pt-[72px]`}>
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.04em] text-sun">Water monitoring</p>
+            <p className="text-xs font-bold uppercase tracking-[0.04em] text-white">Water monitoring</p>
             <h1
               id="hero-heading"
               className="mt-4 font-display text-[40px] font-semibold leading-[1.2] tracking-[-0.02em] text-white sm:text-6xl sm:leading-[1.17] lg:text-[64px]"

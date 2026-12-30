@@ -12,7 +12,7 @@ export default function Field({ label, id, hint, hideLabel = false, labelClass =
         className={`${hideLabel ? '' : 'mt-2 '}${inputClass} block min-h-11 w-full min-w-0 rounded-[10px] border bg-white px-3.5 py-2 text-base text-ink focus:outline-none focus:ring-2 sm:text-sm ${
           invalid
             ? 'border-danger-border focus:border-danger-border focus:ring-danger-border/30'
-            : 'border-line focus:border-brand focus:ring-brand/30'
+            : 'border-field focus:border-brand focus:ring-brand/30'
         }`}
         {...inputProps}
       />
