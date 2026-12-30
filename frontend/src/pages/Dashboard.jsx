@@ -6,7 +6,7 @@ import PageHeading from '../components/PageHeading';
 import SensorCard from '../components/SensorCard';
 import TrendChart from '../components/TrendChart';
 import AlertsPanel from '../components/AlertsPanel';
-import WelcomeTour from '../components/WelcomeTour';
+import { useTour } from '../components/TourProvider';
 import Message from '../components/Message';
 import { btnPrimary } from '../components/buttons';
 import { CardSkeleton, Loading, ReadingsSkeleton } from '../components/Skeleton';
@@ -169,11 +169,14 @@ export default function Dashboard() {
   const { user } = useAuth();
   // The first-visit tour waits until the device list is loaded, so its targets exist; admins skip it
   const showTour = Boolean(user) && user.role !== 'admin' && !user.onboardingHidden && devices !== null;
+  const { autoStart } = useTour();
+  useEffect(() => {
+    if (showTour) autoStart();
+  }, [showTour, autoStart]);
 
   return (
     <AppShell devices={devices || undefined} selectedCode={selected ? selected.deviceCode : ''} onSelectDevice={setSelectedCode}>
-      {showTour && <WelcomeTour hasDevice={devices.length > 0} />}
-      {selected ? (
+          {selected ? (
         <DeviceView key={selected.deviceCode} device={selected} />
       ) : (
         <div className="space-y-6">

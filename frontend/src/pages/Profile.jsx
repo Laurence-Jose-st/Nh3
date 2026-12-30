@@ -46,7 +46,7 @@ export default function Profile() {
       <div className="space-y-6">
         {saved && <Message type="success">Profile saved.</Message>}
 
-        <div className="flex items-center gap-4">
+        <div data-tour="profile-card" className="flex items-center gap-4">
           <Avatar avatar={user.avatar} size="h-20 w-20" />
           <div className="min-w-0">
             <p className="break-words font-display text-xl font-semibold leading-tight text-ink">

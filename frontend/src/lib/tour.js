@@ -1,49 +1,61 @@
-// The first-visit tour: which steps there are on a phone and on a wider screen.
-// A step with a "target" spotlights the element carrying data-tour="<target>"; without one it is a centred card.
-// If the target is not on the page (or is hidden), the step falls back to a centred card, so it never breaks.
+// The welcome tour. It stays on the Dashboard and goes down the menu lighting up one item at a time, and ends on the restart row.
+// A step with "targets" spotlights the first element carrying one of those data-tour names that is on screen.
+// If none is found, the step shows as a centred card, so it never breaks.
+// "menu: true" steps point into the phone Menu, which opens by itself for them (the sidebar is always visible
+// on a wide screen, so nothing opens there).
 
-const WELCOME = {
-  id: 'welcome',
-  title: 'Welcome to amoNHa',
-  body: 'Here is a quick look around, about a minute. You can skip it at any time.',
-};
-
-const READINGS = {
-  id: 'readings',
-  target: 'readings',
-  title: 'Your readings',
-  body: 'The latest water readings from your device show up here. Each one says Normal, Warning or Critical.',
-};
-
-// A wide screen has the sidebar, so each page gets its own step
-const WIDE = [
-  WELCOME,
-  READINGS,
-  { id: 'devices', target: 'nav-devices', title: 'Devices', body: 'Add your device with the code on its label, and set your alert limits for each sensor.' },
-  { id: 'history', target: 'nav-history', title: 'History', body: 'Look back at past readings on a chart or in a table, and download them.' },
-  { id: 'alerts', target: 'nav-alerts', title: 'Alerts', body: 'When a value goes outside your limits, it is listed here until it is back to normal.' },
-  { id: 'profile', target: 'nav-profile', title: 'Your profile', body: 'Change your name, picture and password here.' },
-];
-
-// On a phone the pages live in the Menu, so one step covers them all
-const NARROW = [
-  WELCOME,
-  READINGS,
+const STEPS = [
   {
-    id: 'menu',
-    target: 'menu',
-    title: 'The Menu',
-    body: 'Open Menu to find Devices (add your device, set alert limits), History, Alerts and your profile.',
+    id: 'welcome',
+    menu: true,
+    title: 'Welcome to amoNHa',
+    body: 'Here is a quick look around the menu, about a minute. You can skip it at any time.',
   },
-];
+  {
+    id: 'dashboard',
+    targets: ['nav-dashboard'],
+    menu: true,
+    title: 'Dashboard',
+    body: 'Your latest water readings. Each one says Normal, Warning or Critical.',
+  },
+  {
+    id: 'history',
+    targets: ['nav-history'],
+    menu: true,
+    title: 'History',
+    body: 'Look back at past readings by date range, and download them.',
+  },
+  {
+    id: 'alerts',
+    targets: ['nav-alerts'],
+    menu: true,
+    title: 'Alerts',
+    body: 'When a value goes outside your limits, it is listed here until it is back to normal.',
+  },
+  {
+    id: 'devices',
+    targets: ['nav-devices'],
+    menu: true,
+    title: 'Devices',
+    body: 'Add your device with the code on its label, then set alert limits for each sensor.',
+  },
+  {
+    id: 'profile',
+    targets: ['nav-profile'],
+    menu: true,
+    title: 'Your profile',
+    body: 'Your picture and name open your profile, where you can change them and your password.',
+  },
+  {
+    id: 'tour',
+    targets: ['nav-tour'],
+    menu: true,
+    title: 'Take the tour',
+    body: 'You can take this tour again any time from here. That’s the tour!',
+  },
+].map((step) => ({ ...step, path: '/dashboard', targets: step.targets || [] }));
 
-export function tourSteps(wide, hasDevice) {
-  const steps = wide ? WIDE : NARROW;
-  const last = steps[steps.length - 1];
-  // The final step also points people without a device to the next thing to do
-  return steps.map((step) =>
-    step === last
-      ? { ...step, final: true, body: hasDevice ? step.body : `${step.body} Start by adding your device.` }
-      : step
-  );
+// The same steps on every screen size (the argument is kept so callers do not change)
+export function tourSteps() {
+  return STEPS;
 }
