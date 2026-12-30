@@ -2,7 +2,7 @@ import { useState } from 'react';
 import FilterMenu from './FilterMenu';
 import Message from './Message';
 import { ChartSkeleton } from './Skeleton';
-import SeriesChart from './SeriesChart';
+import SeriesChart from './LazySeriesChart';
 import { useSeries } from '../hooks/useSeries';
 import { sensorInfo } from '../lib/sensors';
 import { RANGES, rangeLabel } from '../lib/series';
