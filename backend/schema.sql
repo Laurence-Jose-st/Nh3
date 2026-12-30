@@ -148,3 +148,9 @@ alter table users add column if not exists display_name    text;
 alter table users add column if not exists time_zone       text;
 alter table users add column if not exists avatar          text;
 alter table users add column if not exists profile_done_at timestamptz;
+
+-- ============================================================
+-- M8: Getting started checklist (US-21)
+-- Safe to run again. Set when the person hides the checklist; null means it is shown.
+-- ============================================================
+alter table users add column if not exists onboarding_hidden_at timestamptz;

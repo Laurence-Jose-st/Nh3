@@ -6,6 +6,7 @@ import PageHeading from '../components/PageHeading';
 import SensorCard from '../components/SensorCard';
 import TrendChart from '../components/TrendChart';
 import AlertsPanel from '../components/AlertsPanel';
+import WelcomeTour from '../components/WelcomeTour';
 import Message from '../components/Message';
 import { btnPrimary } from '../components/buttons';
 import { CardSkeleton, Loading, ReadingsSkeleton } from '../components/Skeleton';
@@ -13,6 +14,7 @@ import { api } from '../lib/api';
 import { formatClock, formatStamp, formatWhen } from '../lib/format';
 import { orderedSensorKeys } from '../lib/sensors';
 import { sensorStatus } from '../lib/limits';
+import { useAuth } from '../auth/useAuth';
 import { useDeviceLatest } from '../hooks/useDeviceLatest';
 import { useNow } from '../hooks/useNow';
 import { useLimits } from '../hooks/useLimits';
@@ -74,7 +76,7 @@ function DeviceView({ device }) {
       {!error && !data && <ReadingsSkeleton />}
 
       {data && keys.length === 0 && (
-        <div className="rounded-[20px] border border-dashed border-line bg-white p-6 text-center">
+        <div data-tour="readings" className="rounded-[20px] border border-dashed border-line bg-white p-6 text-center">
           <h3 className="font-semibold text-ink">Waiting for the first reading</h3>
           <p className="mt-1 text-sm text-muted">Values appear here as soon as the device sends data.</p>
         </div>
@@ -96,6 +98,7 @@ function DeviceView({ device }) {
                 Current readings, {keys.length} sensor{keys.length === 1 ? '' : 's'}
               </h2>
               <ul
+                data-tour="readings"
                 className={`grid grid-cols-2 gap-3 lg:grid-cols-3 ${keys.length === 4 ? 'xl:grid-cols-4' : 'xl:grid-cols-5'}`}
               >
                 {keys.map((key) => (
@@ -163,8 +166,13 @@ export default function Dashboard() {
   // Fall back to the first device if nothing is picked or the picked one is gone (unlinked)
   const selected = devices && (devices.find((d) => d.deviceCode === selectedCode) || devices[0]);
 
+  const { user } = useAuth();
+  // The first-visit tour waits until the device list is loaded, so its targets exist; admins skip it
+  const showTour = Boolean(user) && user.role !== 'admin' && !user.onboardingHidden && devices !== null;
+
   return (
     <AppShell devices={devices || undefined} selectedCode={selected ? selected.deviceCode : ''} onSelectDevice={setSelectedCode}>
+      {showTour && <WelcomeTour hasDevice={devices.length > 0} />}
       {selected ? (
         <DeviceView key={selected.deviceCode} device={selected} />
       ) : (
@@ -173,7 +181,7 @@ export default function Dashboard() {
           {error && !devices && <Message>{error}</Message>}
           {!error && devices === null && <Loading label="Loading your devices"><CardSkeleton lines={2} /></Loading>}
           {devices && devices.length === 0 && (
-            <div className="rounded-[20px] border border-dashed border-line bg-white p-6 text-center sm:p-10">
+            <div data-tour="readings" className="rounded-[20px] border border-dashed border-line bg-white p-6 text-center sm:p-10">
               <h2 className="font-display text-lg font-semibold text-ink">No device linked</h2>
               <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
                 Link your device with its code to see its readings here.

@@ -65,6 +65,13 @@ export default function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  // Hides (true) or shows again (false) the Getting started checklist on the Dashboard
+  const setOnboardingHidden = useCallback(async (hidden) => {
+    const data = await api('/api/auth/onboarding', { method: 'POST', body: { hidden } });
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api('/api/auth/logout', {
@@ -92,8 +99,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile }),
-    [user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile]
+    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden }),
+    [user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
