@@ -1,7 +1,7 @@
 import FilterMenu from './FilterMenu';
 import Message from './Message';
 import { ChartSkeleton } from './Skeleton';
-import SeriesChart from './SeriesChart';
+import SeriesChart from './LazySeriesChart';
 import { useRangeSeries } from '../hooks/useRangeSeries';
 import { sensorInfo } from '../lib/sensors';
 
