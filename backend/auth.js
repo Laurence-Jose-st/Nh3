@@ -95,11 +95,13 @@ function publicUser(row) {
     avatar: row.avatar || defaultAvatar(row.id),
     // true once the one-time profile step was saved or skipped
     profileDone: Boolean(row.profile_done_at),
+    // true when the person hid the Getting started checklist
+    onboardingHidden: Boolean(row.onboarding_hidden_at),
   };
 }
 
 const USER_COLUMNS =
-  'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at';
+  'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at, onboarding_hidden_at';
 
 // ---------- Links sent by email ----------
 // The token is random and shown only inside the email. Only its hash is stored, and each token works once.
@@ -612,6 +614,23 @@ router.post('/profile', requireAuth, authLimiter, async (req, res) => {
   } catch (err) {
     console.error('Saving the profile failed:', err.message);
     res.status(500).json({ error: 'Could not save the profile' });
+  }
+});
+
+// Hides ({ hidden: true }) or shows again ({ hidden: false }) the Getting started checklist
+router.post('/onboarding', requireAuth, authLimiter, async (req, res) => {
+  try {
+    const hidden = (req.body || {}).hidden;
+    if (typeof hidden !== 'boolean') return res.status(400).json({ error: 'Send hidden as true or false' });
+    const { rows } = await db.query(
+      `update users set onboarding_hidden_at = ${hidden ? 'now()' : 'null'} where id = $1 returning ${USER_COLUMNS}`,
+      [req.user.id]
+    );
+    if (!rows[0]) return res.status(401).json({ error: 'Account no longer exists' });
+    res.json({ user: publicUser(rows[0]) });
+  } catch (err) {
+    console.error('Saving the checklist choice failed:', err.message);
+    res.status(500).json({ error: 'Could not save that' });
   }
 });
 

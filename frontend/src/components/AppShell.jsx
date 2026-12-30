@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Avatar from './Avatar';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
@@ -19,13 +19,24 @@ const LABEL = 'px-3 text-xs font-medium uppercase tracking-[0.04em] text-muted';
 // The sidebar: pages, the device picker (only with two or more devices), then the account links.
 // onNavigate closes the phone menu after a tap.
 function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
-  const { user } = useAuth();
+  const { user, setOnboardingHidden } = useAuth();
+  const navigate = useNavigate();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const isAdmin = user.role === 'admin';
   const { pathname } = useLocation();
   // The Devices page, a device's settings and the setup steps all belong to "Devices"
   const devicesLink = ({ isActive }) =>
     `${ROW} ${isActive || pathname.startsWith('/add-device') ? 'bg-brand-soft text-brand-ink' : 'text-ink hover:bg-canvas'}`;
+  // Shows the welcome tour again: it opens on the Dashboard, so go there first
+  async function startTour() {
+    try {
+      await setOnboardingHidden(false);
+    } catch {
+      return; // could not save: stay where we are rather than land on a Dashboard without a tour
+    }
+    if (onNavigate) onNavigate();
+    navigate('/dashboard');
+  }
   const showPicker = Array.isArray(devices) && devices.length > 1;
 
   return (
@@ -36,15 +47,15 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
           <Icon name="grid" className="h-4 w-4" />
           Dashboard
         </NavLink>
-        <NavLink to="/history" className={link} onClick={onNavigate}>
+        <NavLink to="/history" data-tour="nav-history" className={link} onClick={onNavigate}>
           <Icon name="calendar" className="h-4 w-4" />
           History
         </NavLink>
-        <NavLink to="/alerts" className={link} onClick={onNavigate}>
+        <NavLink to="/alerts" data-tour="nav-alerts" className={link} onClick={onNavigate}>
           <Icon name="bell" className="h-4 w-4" />
           Alerts
         </NavLink>
-        <NavLink to="/devices" className={devicesLink} onClick={onNavigate}>
+        <NavLink to="/devices" data-tour="nav-devices" className={devicesLink} onClick={onNavigate}>
           <Icon name="sensor" className="h-4 w-4" />
           Devices
         </NavLink>
@@ -63,9 +74,16 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
       )}
 
       <div className="mt-auto space-y-1.5 border-t border-line pt-4">
+        {!isAdmin && (
+          <button type="button" className={`${ROW} text-ink hover:bg-canvas`} onClick={startTour}>
+            <Icon name="help" className="h-4 w-4" />
+            Take the tour
+          </button>
+        )}
         {/* The picture and name lead to the Profile page */}
         <NavLink
           to="/profile"
+          data-tour="nav-profile"
           onClick={onNavigate}
           aria-label={`${user.displayName ? `${user.displayName} ${user.email}` : `Signed in as ${user.email}`}, open profile`}
           className={({ isActive }) =>
@@ -134,6 +152,7 @@ export default function AppShell({ children, devices, selectedCode, onSelectDevi
         </Link>
         <button
           ref={menuButton}
+          data-tour="menu"
           type="button"
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
