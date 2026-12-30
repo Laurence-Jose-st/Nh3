@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import Avatar from './Avatar';
 import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
@@ -8,6 +8,7 @@ import SignOutDialog from './SignOutDialog';
 import VerifyBanner from './VerifyBanner';
 import { APP_NAME } from '../config';
 import { useAuth } from '../auth/useAuth';
+import { useTour } from './TourProvider';
 
 const ROW =
   'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand';
@@ -20,22 +21,22 @@ const LABEL = 'px-3 text-xs font-medium uppercase tracking-[0.04em] text-muted';
 // onNavigate closes the phone menu after a tap.
 function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
   const { user, setOnboardingHidden } = useAuth();
-  const navigate = useNavigate();
+  const { start: startTour } = useTour();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const isAdmin = user.role === 'admin';
   const { pathname } = useLocation();
   // The Devices page, a device's settings and the setup steps all belong to "Devices"
   const devicesLink = ({ isActive }) =>
     `${ROW} ${isActive || pathname.startsWith('/add-device') ? 'bg-brand-soft text-brand-ink' : 'text-ink hover:bg-canvas'}`;
-  // Shows the welcome tour again: it opens on the Dashboard, so go there first
-  async function startTour() {
+  // Shows the welcome tour again: it saves the choice, then walks through the pages from the Dashboard
+  async function takeTour() {
     try {
       await setOnboardingHidden(false);
     } catch {
-      return; // could not save: stay where we are rather than land on a Dashboard without a tour
+      return; // could not save: do not start a tour that would come back by itself
     }
     if (onNavigate) onNavigate();
-    navigate('/dashboard');
+    startTour();
   }
   const showPicker = Array.isArray(devices) && devices.length > 1;
 
@@ -43,7 +44,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
     <div className="flex min-h-full flex-col gap-4">
       <nav aria-label="Main" className="space-y-1.5">
         <p className={`${LABEL} pb-1`}>Workspace</p>
-        <NavLink to="/dashboard" className={link} onClick={onNavigate}>
+        <NavLink to="/dashboard" data-tour="nav-dashboard" className={link} onClick={onNavigate}>
           <Icon name="grid" className="h-4 w-4" />
           Dashboard
         </NavLink>
@@ -75,7 +76,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
 
       <div className="mt-auto space-y-1.5 border-t border-line pt-4">
         {!isAdmin && (
-          <button type="button" className={`${ROW} text-ink hover:bg-canvas`} onClick={startTour}>
+          <button type="button" data-tour="nav-tour" className={`${ROW} text-ink hover:bg-canvas`} onClick={takeTour}>
             <Icon name="help" className="h-4 w-4" />
             Take the tour
           </button>
@@ -122,7 +123,11 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
 // devices, selectedCode and onSelectDevice are optional: pass them on pages that have a device picker.
 export default function AppShell({ children, devices, selectedCode, onSelectDevice }) {
   const { user } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { menuOpen: tourMenu } = useTour();
+  const [menuOpenByHand, setMenuOpenByHand] = useState(false);
+  // A tour step on a phone can open the Menu for the person
+  const menuOpen = menuOpenByHand || tourMenu;
+  const setMenuOpen = setMenuOpenByHand;
   const menuButton = useRef(null);
 
   useEffect(() => {
@@ -165,13 +170,21 @@ export default function AppShell({ children, devices, selectedCode, onSelectDevi
       </header>
 
       {menuOpen && (
-        <aside
-          id="mobile-menu"
-          aria-label="Menu"
-          className="fixed inset-x-0 bottom-0 top-16 z-20 overflow-y-auto bg-white p-4 sm:top-[72px] md:hidden"
-        >
-          <SidebarContent {...sidebar} onNavigate={() => setMenuOpen(false)} />
-        </aside>
+        <>
+          {/* A drawer from the left, under the blue bar; the page stays visible, dimmed, and a tap on it closes the Menu */}
+          <div
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-x-0 bottom-0 top-16 z-20 bg-ink/40 sm:top-[72px] md:hidden"
+          />
+          <aside
+            id="mobile-menu"
+            aria-label="Menu"
+            className="drawer-in fixed bottom-0 left-0 top-16 z-20 w-[min(18rem,80vw)] overflow-y-auto bg-white p-4 shadow-xl sm:top-[72px] md:hidden"
+          >
+            <SidebarContent {...sidebar} onNavigate={() => setMenuOpen(false)} />
+          </aside>
+        </>
       )}
 
       <div className="md:flex">

@@ -47,7 +47,7 @@ export default function Devices() {
           title="Devices"
           subtitle="Manage the sensors linked to your workspace."
         >
-          <Link to="/add-device" className={`${btnPrimary} w-fit`}>
+          <Link to="/add-device" data-tour="devices-add" className={`${btnPrimary} w-fit`}>
             Add device
           </Link>
         </PageHeading>

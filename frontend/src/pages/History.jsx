@@ -128,6 +128,7 @@ function HistoryBody({ device, sensorKeys }) {
       {exportError && <Message>{exportError}</Message>}
 
       <form
+        data-tour="history-filters"
         aria-label="Date range"
         noValidate
         onSubmit={applyRange}

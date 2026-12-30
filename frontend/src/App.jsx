@@ -16,6 +16,7 @@ import Alerts from './pages/Alerts';
 import Devices from './pages/Devices';
 import DeviceSettings from './pages/DeviceSettings';
 import AdminDevices from './pages/AdminDevices';
+import { TourProvider } from './components/TourProvider';
 
 // The old /settings address (an old bookmark, or /settings?device=CODE) leads to the Devices page
 function OldSettingsRedirect() {
@@ -26,6 +27,7 @@ function OldSettingsRedirect() {
 
 export default function App() {
   return (
+    <TourProvider>
     <Routes>
       {/* Visitors see the landing page; a signed-in user is sent on to the Dashboard */}
       <Route path="/" element={<GuestRoute><Landing /></GuestRoute>} />
@@ -53,5 +55,6 @@ export default function App() {
       {/* An address that does not exist goes to /: signed-in users reach the Dashboard from there, visitors see the landing page */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </TourProvider>
   );
 }

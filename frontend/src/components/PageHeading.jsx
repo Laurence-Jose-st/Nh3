@@ -11,7 +11,7 @@ export default function PageHeading({
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <div data-tour="page-heading">
         {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.04em] text-brand-ink">{eyebrow}</p>}
         <h1
           className={`font-display text-[28px] font-semibold leading-tight text-ink sm:text-4xl ${eyebrow ? 'mt-4 sm:mt-6' : ''}`}

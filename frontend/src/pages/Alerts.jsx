@@ -154,7 +154,7 @@ function AlertsBody({ devices, device, onSelectDevice }) {
 
       {data && data.alerts.length > 0 && (
         <>
-          <ul className="space-y-3 sm:space-y-4">
+          <ul data-tour="alerts-list" className="space-y-3 sm:space-y-4">
             {data.alerts.map((alert) => (
               <AlertCard key={alert.id} alert={alert} deviceName={device.name || device.deviceCode} />
             ))}
