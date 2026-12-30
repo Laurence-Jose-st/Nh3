@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import Avatar from './Avatar';
 import Icon from './Icon';
 import SignOutDialog from './SignOutDialog';
 import { useAuth } from '../auth/useAuth';
@@ -15,7 +16,7 @@ export default function UserMenu() {
   const wrapper = useRef(null);
   const button = useRef(null);
   const isAdmin = user.role === 'admin';
-  const initials = user.email.slice(0, 2).toUpperCase();
+  const shownName = user.displayName || user.email;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -47,10 +48,8 @@ export default function UserMenu() {
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-2 rounded-full pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink">
-          {initials}
-        </span>
-        <span className="hidden max-w-40 truncate text-sm font-semibold text-ink sm:inline">{user.email}</span>
+        <Avatar avatar={user.avatar} size="h-9 w-9" />
+        <span className="hidden max-w-40 truncate text-sm font-semibold text-ink sm:inline">{shownName}</span>
         <Icon name="chevron" className="h-4 w-4 text-muted" />
       </button>
 
@@ -71,6 +70,9 @@ export default function UserMenu() {
               Admin: devices
             </Link>
           )}
+          <Link to="/profile" className={ITEM} onClick={() => setOpen(false)}>
+            Profile
+          </Link>
           <Link to="/change-password" className={ITEM} onClick={() => setOpen(false)}>
             Change password
           </Link>
