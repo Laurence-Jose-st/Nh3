@@ -12,6 +12,8 @@
   --color-ink: #0f2a52;
   --color-muted: #4f6283;
   --color-line: #dce7f5;
+  /* Border of form fields: 3.3:1 on white, so the field can be seen (cards and dividers keep the softer line) */
+  --color-field: #7a8eb0;
 
   --color-brand: #1e6fe0;
   --color-brand-dark: #1558ba; /* hover on brand buttons */

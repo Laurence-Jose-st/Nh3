@@ -44,7 +44,7 @@ export default function UserMenu() {
         type="button"
         aria-expanded={open}
         aria-controls="user-menu"
-        aria-label={`Account menu for ${user.email}`}
+        aria-label={`Account menu for ${shownName}`}
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 items-center gap-2 rounded-full pr-2 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-brand"
       >

@@ -13,7 +13,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 const lastSeenText = (device) => (device.lastSeen ? `Last seen ${timeAgo(device.lastSeen)}` : 'Never seen');
 
 const LINK_BUTTON =
-  'text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+  'inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 // "Unlink owner" and its "are you sure" box, shared by the table and the phone list
 function UnlinkConfirm({ device, onConfirm, onCancel }) {

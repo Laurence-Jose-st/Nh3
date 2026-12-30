@@ -118,7 +118,7 @@ export default function ProfileForm({ submitLabel, onSaved, onSkip, onCancel, no
           aria-describedby="timeZone-hint"
           value={timeZone}
           onChange={(event) => setTimeZone(event.target.value)}
-          className="mt-2 block h-11 w-full rounded-[10px] border border-line bg-white px-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 sm:text-sm"
+          className="mt-2 block h-11 w-full rounded-[10px] border border-field bg-white px-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 sm:text-sm"
         >
           {zones.map((zone) => (
             <option key={zone} value={zone}>

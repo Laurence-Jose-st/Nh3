@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
-import { authButton, authLink } from '../components/authStyles';
+import { authButton, authLinkBlock } from '../components/authStyles';
 import { api } from '../lib/api';
 import { PASSWORD_HINT, passwordProblem } from '../lib/password';
 import { useAuth } from '../auth/useAuth';
@@ -86,7 +86,7 @@ export default function ChangePassword() {
       largeTitle
       footer={
         firstSignIn ? null : (
-          <Link to="/profile" className={authLink}>
+          <Link to="/profile" className={authLinkBlock}>
             Cancel
           </Link>
         )

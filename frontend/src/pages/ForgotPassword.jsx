@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import AuthLayout from '../components/AuthLayout';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
-import { authButton, authLink } from '../components/authStyles';
+import { authButton, authLinkBlock } from '../components/authStyles';
 import { api } from '../lib/api';
 import { emailProblem } from '../lib/email';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -34,7 +34,7 @@ export default function ForgotPassword() {
   }
 
   const footer = (
-    <Link to="/login" className={authLink}>
+    <Link to="/login" className={authLinkBlock}>
       Back to sign in
     </Link>
   );

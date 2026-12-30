@@ -33,7 +33,7 @@ export default function AuthField({
           aria-describedby={described}
           className={`block h-11 w-full rounded-[10px] border bg-white text-base text-ink sm:text-sm placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-brand/25 ${
             revealable ? 'pl-3.5 pr-12' : 'px-3.5'
-          } ${bad ? 'border-danger-border focus:border-danger-border' : 'border-line focus:border-brand'}`}
+          } ${bad ? 'border-danger-border focus:border-danger-border' : 'border-field focus:border-brand'}`}
           {...rest}
         />
         {revealable && (

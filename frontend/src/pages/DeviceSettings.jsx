@@ -282,7 +282,6 @@ export default function DeviceSettings() {
     <AppShell>
       <div className="space-y-4 sm:space-y-6">
         <PageHeading
-          eyebrow="Sensor management"
           title={title}
           subtitle="Set the limits and alerts for this device."
           action={

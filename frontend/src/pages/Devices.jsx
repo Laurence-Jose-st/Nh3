@@ -44,7 +44,6 @@ export default function Devices() {
     <AppShell>
       <div className="space-y-4 sm:space-y-6">
         <PageHeading
-          eyebrow="Sensor management"
           title="Devices"
           subtitle="Manage the sensors linked to your workspace."
         >

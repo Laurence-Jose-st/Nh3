@@ -4,7 +4,7 @@ import { formatValue, sensorInfo } from '../lib/sensors';
 import { axisTicks, bucketLabel, fillBuckets, formatTick, formatTooltipTime } from '../lib/series';
 
 const BRAND = '#1e6fe0';
-const LIMIT_LINE = '#d9a13c';
+const LIMIT_LINE = '#b07a14'; // 3.7:1 on white
 const PEAK = '#b45309';
 const MUTED = '#51607a';
 
