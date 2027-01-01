@@ -61,13 +61,32 @@ test('changing the password needs the right current password and a strong new on
   assert.equal((await app.client().login(user.email)).status, 200, 'the password did not change');
 });
 
-test('a reset link sent before the change stops working', { todo: 'finding 11' }, async () => {
+test('a reset link sent before the change stops working', async () => {
   const { browser, user } = await app.signedIn();
   await browser.post('/api/auth/password-link');
   const { token } = app.emailsTo(user.email).at(-1);
   await change(browser);
   const res = await app.client().post('/api/auth/reset-password', { token, newPassword: 'Another123' });
   assert.equal(res.status, 400);
+  assert.equal((await app.client().login(user.email, { password: NEW_PASSWORD })).status, 200, 'the new password stays');
+});
+
+test('a failed change does not cancel the reset link, and a change does not cancel a verification link', async () => {
+  const { browser, user } = await app.signedIn({ verified: false });
+  await browser.post('/api/auth/resend-verification');
+  const verify = app.emailsTo(user.email).at(-1).token;
+  await app.client().post('/api/auth/forgot-password', { email: user.email });
+  const reset = app.emailsTo(user.email).at(-1).token;
+
+  assert.equal((await change(browser, 'Wrong1234')).status, 401);
+  const used = await app.client().post('/api/auth/reset-password', { token: reset, newPassword: 'Another123' });
+  assert.equal(used.status, 200);
+
+  await app.query('update users set email_verified_at = null where id = $1', [user.id]); // the reset verified it
+  const again = app.client();
+  await again.login(user.email, { password: 'Another123' });
+  assert.equal((await change(again, 'Another123')).status, 200);
+  assert.deepEqual((await app.client().post('/api/auth/verify-email', { token: verify })).body, { ok: true });
 });
 
 // ---------- Temporary password ----------
