@@ -14,7 +14,7 @@ import { btnPrimary, btnSecondary } from '../components/buttons';
 import { api, apiDownload } from '../lib/api';
 import { defaultRange, toDateInput } from '../lib/dates';
 import { saveBlob } from '../lib/download';
-import { formatStamp } from '../lib/format';
+import { formatReadingTime } from '../lib/format';
 import { buildHistoryQuery } from '../lib/history';
 import { formatValue, orderedSensorKeys, sensorInfo } from '../lib/sensors';
 import { useHistory } from '../hooks/useHistory';
@@ -237,7 +237,7 @@ function HistoryBody({ device, sensorKeys }) {
                   <tbody className="divide-y divide-line">
                     {data.rows.map((row) => (
                       <tr key={row.recordedAt}>
-                        <td className="whitespace-nowrap px-3 py-4 text-ink">{formatStamp(row.recordedAt)}</td>
+                        <td className="px-3 py-4 text-ink">{formatReadingTime(row.recordedAt)}</td>
                         {sensorKeys.map((key) => (
                           <td key={key} className="whitespace-nowrap px-3 py-4 text-ink">
                             {cellText(key, row.values[key])}
@@ -256,7 +256,7 @@ function HistoryBody({ device, sensorKeys }) {
                 {data.rows.map((row) => (
                   <li key={row.recordedAt} className="flex items-start justify-between gap-3 py-4">
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink">{formatStamp(row.recordedAt)}</p>
+                      <p className="text-sm font-semibold text-ink">{formatReadingTime(row.recordedAt)}</p>
                       <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-5 text-muted">
                         {sensorKeys.map((key) => (
                           <span key={key} className="whitespace-nowrap">
