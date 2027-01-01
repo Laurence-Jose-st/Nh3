@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Sign in and Sign up forms, and signing out
 import { afterEach, expect, test } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { OFFLINE, PASSWORD, click, closeApp, openApp, type } from './helpers/app';
 
 afterEach(closeApp);
@@ -103,6 +103,43 @@ test('signing out asks first, then ends the session', async () => {
   await screen.findByRole('heading', { name: 'Sign in' });
   expect(app.path()).toBe('/login');
   expect(app.sent('POST /api/auth/logout')).toHaveLength(1);
+});
+
+// The sign-in cookie can only be removed by the backend. Looking signed out while it is still there would let the
+// next person on a shared computer in, just by reloading the page.
+test.each([
+  ['there is no connection', OFFLINE, 'You’re not signed out yet, check your connection.'],
+  ['the server has a problem', () => [503, null], 'You’re not signed out yet, try again in a moment.'],
+])('when %s, signing out says that it did not work, and can be tried again', async (name, problem, message) => {
+  let broken = true;
+  const logout = 'POST /api/auth/logout';
+  const app = await openApp('/dashboard', {}, { [logout]: () => (broken ? problem() : [200, { ok: true }]) });
+  const dialog = () => within(screen.getByRole('alertdialog'));
+  const confirm = () => dialog().getByRole('button', { name: 'Sign out' });
+  click('button', 'Sign out');
+  confirm().click();
+  expect((await dialog().findByRole('alert')).textContent).toBe(message);
+  expect(app.path()).toBe('/dashboard');
+  expect(confirm().disabled).toBe(false);
+  expect(document.activeElement).toBe(confirm()); // ready to try again with the keyboard
+
+  broken = false;
+  confirm().click();
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(app.path()).toBe('/login');
+  expect(app.sent(logout)).toHaveLength(2);
+});
+
+test('after signing out failed, Cancel leaves the person signed in and the site working', async () => {
+  const app = await openApp('/dashboard', {}, { 'POST /api/auth/logout': OFFLINE });
+  click('button', 'Sign out');
+  within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Sign out' }).click();
+  await screen.findByText(/not signed out yet/);
+  click('button', 'Cancel');
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  click('link', 'Devices');
+  await screen.findByRole('heading', { name: 'Devices' });
+  expect(app.path()).toBe('/devices');
 });
 
 test('sign up explains what is wrong without asking the backend', async () => {
