@@ -69,22 +69,49 @@ test('losing the connection while renewing does not sign anyone out', async () =
   expect(expired).not.toHaveBeenCalled();
 });
 
-// Known bug (finding 13). "fails" = this test is expected to fail; remove the word when the bug is fixed.
-test.fails.each([500, 502, 503, 429])('a renewal answered with %s does not sign anyone out', async (status) => {
-  const { expired } = await withExpiredToken(() => [status, null], () => api('/api/devices').catch((err) => err));
+// The server may be restarting or busy. Only its answer 401 means that the session has ended.
+test.each([500, 502, 503, 429])('a renewal answered with %s does not sign anyone out', async (status) => {
+  let busy = true;
+  const { results, expired } = await withExpiredToken(
+    () => (busy ? [status, null] : NEW_TOKEN()),
+    async () => {
+      const first = await api('/api/devices').catch((err) => err);
+      busy = false;
+      return [first, await api('/api/devices')];
+    }
+  );
+  expect(results[0].status).toBe(status);
+  expect(results[0].message).not.toMatch(/expired/i);
+  expect(results[1]).toEqual({ path: '/api/devices' }); // works again as soon as the server does
   expect(expired).not.toHaveBeenCalled();
 });
 
-// Known bug (finding 14)
-test.fails('a wrong current password is sent to the backend once', async () => {
-  const change = 'POST /api/auth/change-password';
-  const app = await openApp('/change-password', {}, { [change]: () => [401, { error: 'Current password is incorrect' }] });
-  type('Current password', 'Wrong1234');
+const CHANGE = 'POST /api/auth/change-password';
+const WRONG = [401, { error: 'Current password is incorrect', code: 'wrong_password' }];
+const changePassword = () => {
+  type('Current password', PASSWORD);
   type('New password', 'Newpass123');
   type('Confirm new password', 'Newpass123');
   click('button', 'Update password');
+};
+
+test('a wrong current password is sent to the backend once, and does not renew the session', async () => {
+  const app = await openApp('/change-password', {}, { [CHANGE]: () => WRONG });
+  changePassword();
   await screen.findByText('Current password is incorrect.');
-  expect(app.sent(change)).toHaveLength(1);
+  expect(app.sent(CHANGE)).toHaveLength(1);
+  expect(app.sent(REFRESH)).toHaveLength(1); // only the one from opening the page
+});
+
+test('a session that expired while the password form was open is renewed, and the password is changed', async () => {
+  let renewals = 0;
+  const app = await openApp('/change-password', {}, {
+    [REFRESH]: () => [200, { accessToken: `token-${(renewals += 1)}`, user: USER }],
+    [CHANGE]: (body, signedIn, token) => (token === 'token-1' ? EXPIRED : [200, { accessToken: 'token-3', user: USER }]),
+  });
+  changePassword();
+  await screen.findByText('Password updated successfully.');
+  expect(app.sent(CHANGE)).toHaveLength(2);
 });
 
 test('when the session ends while a page is open, signing in again leads back to that page', async () => {

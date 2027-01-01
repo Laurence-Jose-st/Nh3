@@ -798,8 +798,10 @@ router.post('/change-password', requireSession, passwordLimiter, async (req, res
       [req.user.id]
     );
     const user = rows[0];
-    if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
-      return res.status(401).json({ error: 'Current password is incorrect' });
+    if (!user) return res.status(401).json({ error: 'Account no longer exists' });
+    if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+      // The code tells the website that this 401 is not about the session
+      return res.status(401).json({ error: 'Current password is incorrect', code: 'wrong_password' });
     }
     if (await keepsTemporaryPassword(user, newPassword)) return res.status(422).json(SAME_PASSWORD);
 
