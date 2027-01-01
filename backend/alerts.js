@@ -133,9 +133,8 @@ const newestSeen = new Map();
 async function processReading(deviceCode, reading, { recordedAt, arrivedAt }) {
   const limits = await getLimits(deviceCode);
   const results = [];
-  for (const [sensor, value] of Object.entries(reading)) {
-    if (sensor === 'timestamp' || sensor === 'receivedAt') continue;
-    if (typeof value !== 'number' || !Number.isFinite(value) || !limits[sensor]) continue;
+  for (const [sensor, value] of db.splitReading(reading).values) {
+    if (!limits[sensor]) continue;
     const key = `${deviceCode}/${sensor}`;
     if (recordedAt < newestSeen.get(key)) continue;
     newestSeen.set(key, recordedAt);

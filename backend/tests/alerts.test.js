@@ -167,6 +167,35 @@ test('a device that keeps sending late readings is reported in the log, at most 
   assert.equal(warnings(healthy).length, 0);
 });
 
+test('a value that is not a number is ignored, and the log says which one and why, at most once an hour', async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const warnings = (code) => app.logs.filter((line) => line.includes(code) && /not a number/.test(line));
+  const code = await device('NH3-TEXT');
+  const message = { temp: '35.1', ph: null, humidity: 60, timestamp: new Date().toISOString() };
+  await app.publish(code, message);
+  assert.equal(warnings(code).length, 2);
+  assert.match(warnings(code)[0], /"temp".*"35\.1".*without quotes/);
+  assert.match(warnings(code)[1], /"ph".*null/);
+  assert.doesNotMatch(warnings(code)[1], /quotes/);
+  const { rows } = await app.query('select sensor_type from readings where device_code = $1', [code]);
+  assert.deepEqual(rows.map((row) => row.sensor_type), ['humidity'], 'the other values are saved');
+  assert.equal((await alertsOf(code)).alerts.length, 0);
+
+  // Not again for the same value, but at once for another one
+  mock.timers.tick(30 * MINUTE);
+  await app.publish(code, { temp: '35.2', chlorine: 'ERROR\nfake line '.repeat(20) });
+  assert.equal(warnings(code).length, 3);
+  assert.ok(!warnings(code)[2].includes('\n') && warnings(code)[2].length < 250, 'one short line');
+  mock.timers.tick(31 * MINUTE);
+  await app.publish(code, { temp: '35.3' });
+  assert.equal(warnings(code).length, 4);
+
+  // Unregistered devices cannot fill the log this way
+  await app.publish('NH3-NOBODY', { temp: '35.1' });
+  assert.equal(warnings('NH3-NOBODY').length, 0);
+});
+
 test('exactly at the limit, or without limits, there is no alert', async () => {
   const code = await device('NH3-A4');
   await send(code, 20, 30);

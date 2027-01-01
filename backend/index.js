@@ -88,6 +88,20 @@ function inOrder(deviceCode, work) {
   queues.set(deviceCode, done);
 }
 
+// Says in the log which fields of a message were not saved, at most once an hour for each field
+const WARN_AGAIN_MS = 60 * 60 * 1000;
+const warnedAt = new Map(); // "deviceCode/field" -> time
+function warnIgnored(deviceCode, reading, now) {
+  for (const [field, value] of db.splitReading(reading).ignored) {
+    const key = `${deviceCode}/${field}`;
+    if (now - warnedAt.get(key) < WARN_AGAIN_MS) continue;
+    warnedAt.set(key, now.getTime());
+    const short = (part) => JSON.stringify(part).slice(0, 60);
+    const hint = typeof value === 'string' ? ' If this is a sensor, the device must send the number without quotes.' : '';
+    console.warn(`Ignored ${short(field)} from ${deviceCode}: ${short(value)} is not a number.${hint}`);
+  }
+}
+
 // arrivedAt = when the message came in, which can be a moment before its turn
 // kept = an old message that the broker kept, and hands out again each time the backend connects
 async function handleReading(deviceCode, text, arrivedAt, kept) {
@@ -109,6 +123,7 @@ async function handleReading(deviceCode, text, arrivedAt, kept) {
     return;
   }
 
+  warnIgnored(deviceCode, data, arrivedAt);
   const recordedAt = db.readingTime(data.timestamp, arrivedAt);
   if (kept && recordedAt === arrivedAt) {
     console.warn(`Ignored a kept message without a usable time from ${deviceCode}`);

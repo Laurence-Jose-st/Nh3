@@ -58,20 +58,22 @@ function readingTime(timestamp, now) {
   return believable ? new Date(time) : now;
 }
 
+// Splits a message of a device into its sensor values and the fields that cannot be one, both as [name, value] pairs.
+// Text is never turned into a number: every number becomes a sensor, and a field like "firmware": "1.2" is not one.
+function splitReading(reading) {
+  const fields = Object.entries(reading).filter(([key]) => key !== 'timestamp' && key !== 'receivedAt');
+  const isNumber = ([, value]) => typeof value === 'number' && Number.isFinite(value);
+  return { values: fields.filter(isNumber), ignored: fields.filter((field) => !isNumber(field)) };
+}
+
 // Saves one row per numeric sensor value, measured at recordedAt (see readingTime). Returns how many rows were saved.
 // A value that is already there (same sensor, time and value) is a repeated message, and is not saved again.
 // kept = the broker kept this message from earlier. created_at says when a device was last heard from, so such a
 // message gets the time it was measured, not the time of today.
 async function saveReading(deviceCode, reading, recordedAt, { kept = false } = {}) {
-  const sensors = [];
-  const values = [];
-  for (const [key, value] of Object.entries(reading)) {
-    if (key === 'timestamp' || key === 'receivedAt') continue;
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      sensors.push(key);
-      values.push(value);
-    }
-  }
+  const fields = splitReading(reading).values;
+  const sensors = fields.map(([sensor]) => sensor);
+  const values = fields.map(([, value]) => value);
   if (sensors.length === 0) return 0;
 
   const { rowCount } = await pool.query(
@@ -263,6 +265,7 @@ module.exports = {
   testConnection,
   deviceExists,
   readingTime,
+  splitReading,
   saveReading,
   listDevices,
   getLatest,
