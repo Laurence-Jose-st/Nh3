@@ -113,24 +113,38 @@ const USER_COLUMNS =
   'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at, onboarding_hidden_at, created_at';
 
 // ---------- Links sent by email ----------
-// Makes the unused links of one kind stop working.
-async function cancelLinks(userId, purpose) {
-  await db.query('update email_tokens set used_at = now() where user_id = $1 and purpose = $2 and used_at is null', [
-    userId,
-    purpose,
-  ]);
+const LINKS = {
+  verify: { hours: VERIFY_HOURS, page: 'verify-email', email: mailer.verifyEmail },
+  reset: { hours: RESET_HOURS, page: 'reset-password', email: mailer.resetEmail },
+};
+
+// Makes the unused links of one kind stop working, except the one with this id (if given).
+async function cancelLinks(userId, purpose, exceptId = null) {
+  await db.query(
+    `update email_tokens set used_at = now()
+     where user_id = $1 and purpose = $2 and used_at is null and ($3::bigint is null or id <> $3::bigint)`,
+    [userId, purpose, exceptId]
+  );
 }
 
-// The token is random and shown only inside the email. Only its hash is stored, and each token works once.
-async function createEmailToken(userId, purpose, hours) {
-  await cancelLinks(userId, purpose); // a new link replaces any older unused link of the same kind
+// Emails a new link. The token is random and shown only inside the email. Only its hash is stored, and each token
+// works once. Throws when the email could not be sent: then nothing has changed, so an older link still works and
+// the person can try again at once. When it was sent, the new link replaces the older ones.
+async function sendLink(user, purpose) {
+  const { hours, page, email } = LINKS[purpose];
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
-  await db.query(
-    'insert into email_tokens (user_id, purpose, token_hash, expires_at) values ($1, $2, $3, $4)',
-    [userId, purpose, sha256(token), expiresAt.toISOString()]
+  const { rows } = await db.query(
+    'insert into email_tokens (user_id, purpose, token_hash, expires_at) values ($1, $2, $3, $4) returning id',
+    [user.id, purpose, sha256(token), expiresAt.toISOString()]
   );
-  return token;
+  try {
+    await mailer.sendMail(email(user.email, `${APP_URL}/${page}?token=${token}`));
+  } catch (err) {
+    await db.query('delete from email_tokens where id = $1', [rows[0].id]);
+    throw err;
+  }
+  await cancelLinks(user.id, purpose, rows[0].id);
 }
 
 // Seconds left before another email of this kind may be sent to this user (0 = allowed now).
@@ -147,11 +161,6 @@ async function cooldownLeft(userId, purpose) {
 // outside whether there was an account to send it to. Problems only go to the log.
 function afterReply(what, work) {
   work().catch((err) => console.error(`${what} failed:`, err.message));
-}
-
-async function sendVerification(user) {
-  const token = await createEmailToken(user.id, 'verify', VERIFY_HOURS);
-  await mailer.sendMail(mailer.verifyEmail(user.email, `${APP_URL}/verify-email?token=${token}`));
 }
 
 // Addresses that were just told "you already have an account", so the sign up page cannot be used to spam one inbox.
@@ -344,7 +353,7 @@ router.post('/signup', signUpLimiter, async (req, res) => {
     // If this fails the account still exists, and the person can ask for another email after signing in.
     afterReply('Sending the sign up email', async () => {
       if (user) {
-        await sendVerification(user);
+        await sendLink(user, 'verify');
       } else if (shouldNotify(email)) {
         await mailer.sendMail(mailer.alreadyRegisteredEmail(email, `${APP_URL}/login`));
       }
@@ -434,7 +443,7 @@ router.post('/resend-verification', requireAuth, myEmailLimiter, async (req, res
         .json({ error: `Please wait ${wait} seconds before asking for another email.`, retryAfterSeconds: wait });
     }
     try {
-      await sendVerification(user);
+      await sendLink(user, 'verify');
     } catch (err) {
       console.error('Sending the verification email failed:', err.message);
       return res.status(502).json({ error: 'We could not send the email. Please try again later.' });
@@ -458,8 +467,7 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     res.json(reply);
     afterReply('Sending the reset email', async () => {
       if (!user || (await cooldownLeft(user.id, 'reset')) > 0) return;
-      const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
-      await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
+      await sendLink(user, 'reset');
     });
   } catch (err) {
     console.error('Forgot password failed:', err.message);
@@ -487,9 +495,8 @@ router.post('/password-link', requireAuth, myEmailLimiter, async (req, res) => {
         .status(429)
         .json({ error: `Please wait ${wait} seconds before asking for another email.`, retryAfterSeconds: wait });
     }
-    const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
     try {
-      await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
+      await sendLink(user, 'reset');
     } catch (err) {
       console.error('Sending the password link failed:', err.message);
       return res.status(502).json({ error: 'We could not send the email. Please try again later.' });
