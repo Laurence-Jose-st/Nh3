@@ -31,6 +31,7 @@ export async function openApp(path, fields) {
       user = { ...user, profileDone: true };
       return [200, { user }];
     },
+    'POST /api/auth/resend-verification': () => [200, { ok: true, retryAfterSeconds: 60 }],
     'GET /api/devices': () => [200, []],
     'GET /api/admin/devices': () => [200, []],
   };
