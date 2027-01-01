@@ -8,6 +8,7 @@ export const CRITICAL_OVERSHOOT_FRACTION = 0.1;
 export const STATUS = {
   normal: { label: 'Normal', chip: 'bg-ok-bg text-ok-text', dot: 'bg-ok-text', tile: 'bg-brand-soft text-brand' },
   offline: { label: 'Offline', chip: 'bg-neutral-bg text-neutral-text', dot: 'bg-neutral-text', tile: 'bg-brand-soft text-brand' },
+  silent: { label: 'No new data', chip: 'bg-neutral-bg text-neutral-text', dot: 'bg-neutral-text', tile: 'bg-brand-soft text-brand' },
   warning: { label: 'Warning', chip: 'bg-warn-bg text-warn-text', dot: 'bg-warn-text', tile: 'bg-warn-bg text-warn-text' },
   critical: { label: 'Critical', chip: 'bg-crit-bg text-crit-text', dot: 'bg-crit-text', tile: 'bg-crit-bg text-crit-text' },
 };

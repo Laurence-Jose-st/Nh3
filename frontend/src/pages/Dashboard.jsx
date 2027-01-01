@@ -108,7 +108,8 @@ function DeviceView({ device }) {
                     reading={data.latest[key]}
                     limit={limits[key]}
                     status={sensorStatus(data.latest[key].value, limits[key])}
-                    stale={!online}
+                    offline={!online}
+                    now={now}
                   />
                 ))}
               </ul>
