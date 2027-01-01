@@ -113,13 +113,17 @@ const USER_COLUMNS =
   'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at, onboarding_hidden_at, created_at';
 
 // ---------- Links sent by email ----------
+// Makes the unused links of one kind stop working.
+async function cancelLinks(userId, purpose) {
+  await db.query('update email_tokens set used_at = now() where user_id = $1 and purpose = $2 and used_at is null', [
+    userId,
+    purpose,
+  ]);
+}
+
 // The token is random and shown only inside the email. Only its hash is stored, and each token works once.
 async function createEmailToken(userId, purpose, hours) {
-  // A new link replaces any older unused link of the same kind.
-  await db.query(
-    'update email_tokens set used_at = now() where user_id = $1 and purpose = $2 and used_at is null',
-    [userId, purpose]
-  );
+  await cancelLinks(userId, purpose); // a new link replaces any older unused link of the same kind
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
   await db.query(
@@ -739,6 +743,8 @@ router.post('/change-password', requireSession, passwordLimiter, async (req, res
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     // Read before the sessions are ended below: this device keeps the choice it made at sign in
     const remember = await currentSessionRemembered(req);
+    // A reset link that is still in a mailbox must not be able to replace the new password
+    await cancelLinks(user.id, 'reset');
     await db.query(
       'update users set password_hash = $1, must_change_password = false where id = $2',
       [newHash, user.id]
