@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import AppShell from '../components/AppShell';
 import AuthLayout from '../components/AuthLayout';
+import PageHeading from '../components/PageHeading';
 import AuthField from '../components/AuthField';
 import Message from '../components/Message';
 import { authButton, authLinkBlock } from '../components/authStyles';
@@ -8,6 +10,29 @@ import { api } from '../lib/api';
 import { PASSWORD_HINT, passwordProblem } from '../lib/password';
 import { useAuth } from '../auth/useAuth';
 import { usePageTitle } from '../hooks/usePageTitle';
+
+// The forced first-sign-in change stays a standalone page (no menu to wander off to); otherwise the page sits
+// inside the normal app layout with the sidebar, like the Profile page it comes from.
+function Frame({ standalone, subtitle, footer, children }) {
+  if (standalone) {
+    return (
+      <AuthLayout homeTo="/dashboard" title="Change password" subtitle={subtitle} footer={footer}>
+        {children}
+      </AuthLayout>
+    );
+  }
+  return (
+    <AppShell>
+      <div className="space-y-4 sm:space-y-6">
+        <PageHeading title="Change password" subtitle={subtitle || 'Update the password you use to sign in.'} />
+        <div className="w-full max-w-xl rounded-[20px] border border-line bg-white p-5 sm:p-6">
+          {children}
+          {footer && <div className="mt-4 border-t border-line pt-2">{footer}</div>}
+        </div>
+      </div>
+    </AppShell>
+  );
+}
 
 const BANNER_ID = 'change-password-banner';
 const FIELD_ERROR_BANNER = 'Your password wasn’t updated. Check the highlighted field and try again.';
@@ -67,21 +92,20 @@ export default function ChangePassword() {
 
   if (done) {
     return (
-      <AuthLayout homeTo="/dashboard" title="Change password">
+      <Frame standalone={wasFirstSignIn} subtitle="Your password is updated.">
         <div className="space-y-4">
           <Message type="success">Password updated successfully.</Message>
           <Link to={backTo} className={authButton}>
             {backLabel}
           </Link>
         </div>
-      </AuthLayout>
+      </Frame>
     );
   }
 
   return (
-    <AuthLayout
-      homeTo="/dashboard"
-      title="Change password"
+    <Frame
+      standalone={wasFirstSignIn}
       subtitle="Update the password you use to sign in."
       footer={
         firstSignIn ? null : (
@@ -134,6 +158,6 @@ export default function ChangePassword() {
           {submitting ? 'Saving...' : 'Update password'}
         </button>
       </form>
-    </AuthLayout>
+    </Frame>
   );
 }
