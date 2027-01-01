@@ -145,7 +145,25 @@ async function sendLink(user, purpose) {
     throw err;
   }
   await cancelLinks(user.id, purpose, rows[0].id);
+  if (purpose === 'verify') recentVerifyEmails(user.email).push(Date.now());
 }
+
+// A new sign-up replaces an unverified account, which also resets the one-minute wait of that account. So the
+// verification emails are counted per address too, or repeated sign-ups could flood someone's mailbox.
+const MAX_VERIFY_EMAILS = 5;
+const VERIFY_EMAILS_WINDOW_MS = 15 * 60 * 1000;
+const verifyEmails = new Map(); // address -> times of the emails sent within the window
+function recentVerifyEmails(email) {
+  const since = Date.now() - VERIFY_EMAILS_WINDOW_MS;
+  for (const [key, times] of verifyEmails) {
+    const recent = times.filter((at) => at > since);
+    if (recent.length > 0) verifyEmails.set(key, recent);
+    else verifyEmails.delete(key);
+  }
+  if (!verifyEmails.has(email)) verifyEmails.set(email, []);
+  return verifyEmails.get(email);
+}
+const tooManyVerifyEmails = (email) => recentVerifyEmails(email).length >= MAX_VERIFY_EMAILS;
 
 // Seconds left before another email of this kind may be sent to this user (0 = allowed now).
 async function cooldownLeft(userId, purpose) {
@@ -351,6 +369,17 @@ router.post('/signup', signUpLimiter, async (req, res) => {
     // The reply is the same whether the address is new or taken, so nobody can use this page to find out who has an account.
     const reply = { ok: true, email, message: 'Check your email to verify your account.' };
 
+    // An account that was never verified gives way: whoever made it has not shown that the address is theirs.
+    // It goes completely (with its sessions and links), so its maker is signed out at once. Admins, temporary
+    // passwords and accounts with a device are left alone. This runs for every address, new or taken, so the time
+    // the reply takes does not show which it is.
+    await db.query(
+      `delete from users u
+       where lower(u.email) = $1 and u.email_verified_at is null and u.role = 'user' and not u.must_change_password
+         and not exists (select 1 from user_devices d where d.user_id = u.id)`,
+      [email]
+    );
+
     // The role is never taken from the request: sign up always creates a normal user.
     let user = null;
     try {
@@ -367,7 +396,7 @@ router.post('/signup', signUpLimiter, async (req, res) => {
     // If this fails the account still exists, and the person can ask for another email after signing in.
     afterReply('Sending the sign up email', async () => {
       if (user) {
-        await sendLink(user, 'verify');
+        if (!tooManyVerifyEmails(email)) await sendLink(user, 'verify');
       } else if (shouldNotify(email)) {
         await mailer.sendMail(mailer.alreadyRegisteredEmail(email, `${APP_URL}/login`));
       }
@@ -465,6 +494,9 @@ router.post('/resend-verification', requireAuth, myEmailLimiter, async (req, res
       return res
         .status(429)
         .json({ error: `Please wait ${wait} seconds before asking for another email.`, retryAfterSeconds: wait });
+    }
+    if (tooManyVerifyEmails(user.email)) {
+      return res.status(429).json({ error: 'Too many emails were sent to this address. Please try again in 15 minutes.' });
     }
     try {
       await sendLink(user, 'verify');
