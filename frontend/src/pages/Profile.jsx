@@ -19,7 +19,7 @@ export default function Profile() {
 
   if (editing) {
     return (
-      <AuthLayout homeTo="/dashboard" title="Edit profile" subtitle="Change your picture, name or time zone." largeTitle>
+      <AuthLayout homeTo="/dashboard" title="Edit profile" subtitle="Change your picture, name or time zone.">
         <ProfileForm
           submitLabel="Save changes"
           onSaved={() => {
@@ -36,7 +36,6 @@ export default function Profile() {
     <AuthLayout
       homeTo="/dashboard"
       title="Profile"
-      largeTitle
       footer={
         <Link to="/dashboard" className={authLinkBlock}>
           Back to Dashboard

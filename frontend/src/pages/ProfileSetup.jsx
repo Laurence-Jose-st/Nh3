@@ -23,7 +23,6 @@ export default function ProfileSetup() {
       homeTo="/dashboard"
       title="Set up your profile"
       subtitle="Choose a picture and add a name. It takes a minute, and you can change it any time."
-      largeTitle
     >
       <ProfileForm submitLabel="Save and continue" onSaved={finish} onSkip={finish} />
     </AuthLayout>
