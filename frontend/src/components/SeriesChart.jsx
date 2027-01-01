@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatValue, sensorInfo } from '../lib/sensors';
-import { axisTicks, bucketLabel, fillBuckets, formatTick, formatTooltipTime } from '../lib/series';
+import { axisTicks, bucketLabel, fillBuckets, formatTick, furthestPastLimit, formatTooltipTime } from '../lib/series';
 
 const BRAND = '#1e6fe0';
 const LIMIT_LINE = '#b07a14'; // 3.7:1 on white
@@ -27,7 +27,8 @@ function ChartTooltip({ active, payload, sensor }) {
 
 // The line chart shared by the Dashboard and the History page.
 // series = the /series response, tickKey = '24h' for clock times on the axis or '7d' for dates,
-// limit = { min, max } of this sensor (drawn as dashed lines, with a marker on the highest reading past one).
+// limit = { min, max } of this sensor (drawn as dashed lines, with a marker on the reading furthest past one).
+// The line is the average; the light band around it runs from the lowest to the highest reading.
 export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
   const info = sensorInfo(sensor);
   const upper = limit && limit.max !== null ? limit.max : null;
@@ -40,24 +41,12 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
   const dotted = points.filter((point) => point.avg !== null).length <= 40;
   const lastIndex = points.reduce((last, point, index) => (point.avg !== null ? index : last), -1);
 
-  // The reading that went furthest past a limit gets a marker
-  const peakIndex = useMemo(() => {
-    let best = -1;
-    let bestPast = 0;
-    points.forEach((point, index) => {
-      if (point.avg === null) return;
-      const past = Math.max(upper !== null ? point.avg - upper : 0, lower !== null ? lower - point.avg : 0);
-      if (past > bestPast) {
-        bestPast = past;
-        best = index;
-      }
-    });
-    return best;
-  }, [points, upper, lower]);
+  // This reading gets a marker
+  const peak = useMemo(() => furthestPastLimit(points, upper, lower), [points, upper, lower]);
 
-  // Keep the limit lines inside the chart, with a little room around the data
+  // Keep the band and the limit lines inside the chart, with a little room around them
   const yDomain = useMemo(() => {
-    const values = points.filter((p) => p.avg !== null).map((p) => p.avg);
+    const values = points.filter((p) => p.avg !== null).flatMap((p) => p.range);
     if (upper !== null) values.push(upper);
     if (lower !== null) values.push(lower);
     if (values.length === 0) return ['auto', 'auto'];
@@ -107,6 +96,18 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
             {upper !== null && <ReferenceLine y={upper} stroke={LIMIT_LINE} strokeDasharray="5 5" />}
             {lower !== null && <ReferenceLine y={lower} stroke={LIMIT_LINE} strokeDasharray="5 5" />}
             <Area
+              className="range-band"
+              type="monotone"
+              dataKey="range"
+              stroke="none"
+              fill={BRAND}
+              fillOpacity={0.22}
+              dot={false}
+              activeDot={false}
+              connectNulls={false}
+              isAnimationActive={false}
+            />
+            <Area
               type="monotone"
               dataKey="avg"
               stroke={BRAND}
@@ -114,9 +115,6 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
               fill={`url(#${gradientId})`}
               dot={(dotProps) => {
                 const { index, cx, cy, payload } = dotProps;
-                if (index === peakIndex) {
-                  return <circle key={index} cx={cx} cy={cy} r={5} fill={PEAK} stroke="#fff" strokeWidth={2} />;
-                }
                 if (index === lastIndex) {
                   return <circle key={index} cx={cx} cy={cy} r={5} fill={BRAND} stroke="#fff" strokeWidth={2} />;
                 }
@@ -127,6 +125,7 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
               connectNulls={false}
               isAnimationActive={false}
             />
+            {peak && <ReferenceDot x={peak.t} y={peak.value} r={5} fill={PEAK} stroke="#fff" strokeWidth={2} />}
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -154,8 +153,9 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
         </p>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Each point is the average of one {bucketLabel(series.bucketSeconds)}. Gaps mean the device sent no data.
-        {peakIndex >= 0 && ' The orange dot is the reading furthest past a limit.'}
+        The line is the average of each {bucketLabel(series.bucketSeconds)}. The light band runs from the lowest to the highest reading.
+        Gaps mean the device sent no data.
+        {peak && ' The orange dot is the reading furthest past a limit.'}
       </p>
     </>
   );
