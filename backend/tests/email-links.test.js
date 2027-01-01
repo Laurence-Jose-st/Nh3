@@ -225,12 +225,45 @@ test('a failed email is reported, and its details stay in the log', async () => 
   assert.equal(signup.status, 201, 'the account is still created');
 });
 
-test('after a failed email the person can try again at once', { todo: 'finding 12' }, async () => {
-  const { browser } = await app.signedIn();
+for (const [name, url, verified] of [
+  ['"Email me a link"', '/api/auth/password-link', true],
+  ['"Forgot password"', '/api/auth/forgot-password', true],
+  ['"Resend email"', '/api/auth/resend-verification', false],
+]) {
+  test(`${name}: after a failed email the older link still works, and trying again works at once`, async () => {
+    const { browser, user } = await app.signedIn({ verified });
+    const ask = () => browser.post(url, { email: user.email });
+    await ask();
+    const older = lastMail(user).token;
+    await passCooldown(user);
+
+    app.gmail.fail = true;
+    await ask();
+    const { rows } = await app.query('select 1 from email_tokens where user_id = $1 and used_at is null', [user.id]);
+    assert.equal(rows.length, 1, 'only the older link is left');
+
+    app.gmail.fail = false;
+    assert.equal((await ask()).status, 200);
+    assert.equal(app.emailsTo(user.email).length, 2, 'the second try sent an email without waiting a minute');
+    assert.notEqual(lastMail(user).token, older);
+
+    // Now that a newer link has arrived, the older one is cancelled
+    const open = (token) =>
+      verified
+        ? app.client().post('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD })
+        : app.client().post('/api/auth/verify-email', { token });
+    assert.equal((await open(older)).status, 400);
+    assert.equal((await open(lastMail(user).token)).status, 200);
+  });
+}
+
+test('after a failed email the older link can still be used', async () => {
+  const { browser, user } = await app.signedIn();
+  const token = await resetToken(user);
+  await passCooldown(user);
   app.gmail.fail = true;
   assert.equal((await browser.post('/api/auth/password-link')).status, 502);
-  app.gmail.fail = false;
-  assert.equal((await browser.post('/api/auth/password-link')).status, 200);
+  assert.equal((await app.client().post('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD })).status, 200);
 });
 
 test('no link token or password is ever written to the log', () => {
