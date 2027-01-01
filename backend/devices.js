@@ -247,10 +247,13 @@ async function runSetupChecks(code, userId) {
     });
   }
 
-  // 3. Is it reporting every expected sensor?
+  // 3. Is it reporting every expected sensor? A sensor is silent when its last value is more than 2 minutes older than
+  //    the newest data of the device itself, so this also works for a device that is offline.
   const latest = await db.getLatest(code);
   const reported = Object.keys(latest);
-  const missing = EXPECTED_SENSORS.filter((sensor) => !reported.includes(sensor));
+  const newest = Math.max(...reported.map((sensor) => latest[sensor].recordedAt.getTime()));
+  const missing = EXPECTED_SENSORS.filter((sensor) => !latest[sensor]);
+  const silent = EXPECTED_SENSORS.filter((sensor) => latest[sensor] && isOld(latest[sensor].recordedAt, newest));
   if (reported.length === 0) {
     checks.push({
       id: 'readings',
@@ -259,20 +262,24 @@ async function runSetupChecks(code, userId) {
       message: 'There are no readings to check yet.',
       hint: 'Wait for the device to send data, then try again.',
     });
-  } else if (missing.length > 0) {
+  } else if (missing.length > 0 || silent.length > 0) {
+    const problems = [];
+    if (missing.length > 0) problems.push(`Missing sensors: ${missing.join(', ')}.`);
+    if (silent.length > 0) problems.push(`No new data from: ${silent.join(', ')}.`);
     checks.push({
       id: 'readings',
       label: 'Readings and settings are correct',
       status: 'fail',
-      message: `Missing sensors: ${missing.join(', ')}.`,
+      message: problems.join(' '),
       hint: 'Check the sensor wiring and that the device sends these fields.',
     });
   } else {
+    const online = age <= ONLINE_WINDOW_SECONDS;
     checks.push({
       id: 'readings',
       label: 'Readings and settings are correct',
       status: 'pass',
-      message: `All expected sensors are reporting: ${EXPECTED_SENSORS.join(', ')}.`,
+      message: `All expected sensors ${online ? 'are reporting' : 'were in its last data'}: ${EXPECTED_SENSORS.join(', ')}.`,
     });
   }
 
