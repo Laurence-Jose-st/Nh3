@@ -1,4 +1,4 @@
-import { CLOCK_OPTIONS } from './format';
+import { CLOCK_OPTIONS, formatClock, formatDay } from './format';
 
 export const RANGES = [
   { key: '1h', label: '1 hour' },
@@ -64,8 +64,7 @@ export function formatTick(ms, rangeKey) {
 }
 
 export function formatTooltipTime(ms) {
-  const date = new Date(ms);
-  return `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${date.toLocaleTimeString('en-US', CLOCK_OPTIONS)}`;
+  return `${formatDay(ms)}, ${formatClock(ms)}`;
 }
 
 // 900 -> "15 minutes", 3600 -> "hour"

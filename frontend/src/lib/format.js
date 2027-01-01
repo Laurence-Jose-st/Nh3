@@ -21,6 +21,13 @@ export function formatClock(value) {
   return new Date(value).toLocaleTimeString('en-US', CLOCK_OPTIONS);
 }
 
+// "Dec 26" in the user's own time zone, or "Dec 26, 2025" when it is not the current year
+export function formatDay(value, now = Date.now()) {
+  const date = new Date(value);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' });
+}
+
 // "Today, 10:42 AM", "Yesterday, 10:42 AM" or "Dec 26, 10:42 AM" in the user's own time zone
 export function formatWhen(value, now = Date.now()) {
   if (!value) return '';
@@ -29,15 +36,13 @@ export function formatWhen(value, now = Date.now()) {
   const days = Math.round((startOfDay(new Date(now)) - startOfDay(date)) / 86400000);
   if (days === 0) return `Today, ${formatClock(value)}`;
   if (days === 1) return `Yesterday, ${formatClock(value)}`;
-  const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return `${day}, ${formatClock(value)}`;
+  return `${formatDay(value, now)}, ${formatClock(value)}`;
 }
 
 // "Dec 29, 11:42 AM" in the user's own time zone (the Alerts page; always the date, never "Today")
 export function formatDateTime(value) {
   if (!value) return '';
-  const day = new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return `${day}, ${formatClock(value)}`;
+  return `${formatDay(value)}, ${formatClock(value)}`;
 }
 
 // Same rule as the backend: 3 to 32 characters, letters, numbers or dashes
@@ -46,7 +51,13 @@ export const DEVICE_CODE_RE = /^[A-Z0-9][A-Z0-9-]{2,31}$/;
 // "Dec 29 · 6:20 PM" in the user's own time zone
 export function formatStamp(value) {
   if (!value) return '';
-  const date = new Date(value);
-  const day = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return `${day} · ${formatClock(value)}`;
+  return `${formatDay(value)} · ${formatClock(value)}`;
+}
+
+// "Dec 29 · 6:20:05 PM": with seconds, because a device can send several readings a minute (the History page).
+// In a narrow column it can only break onto a new line between the date and the time.
+export function formatReadingTime(value) {
+  const time = new Date(value).toLocaleTimeString('en-US', { ...CLOCK_OPTIONS, second: '2-digit' });
+  const unbroken = (text) => text.replace(/ /g, '\u00a0');
+  return `${unbroken(`${formatDay(value)} ·`)} ${unbroken(time)}`;
 }
