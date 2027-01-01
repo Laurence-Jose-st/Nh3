@@ -139,11 +139,66 @@ test('guessing passwords is stopped after 20 tries from one address', async () =
   assert.equal((await browser.login(user.email)).status, 429);
 });
 
-test('saving the profile does not use up the sign-in attempts', { todo: 'finding 5' }, async () => {
+test('saving the profile and closing the tour do not use up the sign-in attempts', async () => {
   const { browser, user } = await app.signedIn();
-  for (let i = 0; i < 20; i += 1) await browser.post('/api/auth/profile', { displayName: `Name ${i}` });
+  for (let i = 0; i < 12; i += 1) {
+    assert.equal((await browser.post('/api/auth/profile', { displayName: `Name ${i}` })).status, 200);
+    assert.equal((await browser.post('/api/auth/onboarding', { hidden: true })).status, 200);
+  }
   const neighbour = app.client({ ip: browser.ip }); // same network
   assert.equal((await neighbour.login(user.email)).status, 200);
+});
+
+test('many people on one network can sign in: only failed tries count', async () => {
+  const user = await app.createUser();
+  const ip = '10.9.0.1';
+  for (let i = 0; i < 25; i += 1) assert.equal((await app.client({ ip }).login(user.email)).status, 200, `sign in ${i + 1}`);
+});
+
+test('someone who ran out of sign-in tries can still reset the password', async () => {
+  const user = await app.createUser();
+  const browser = app.client();
+  for (let i = 0; i < 21; i += 1) await browser.login(user.email, { password: 'Wrong1234' });
+  assert.equal((await browser.post('/api/auth/forgot-password', { email: user.email })).status, 200);
+  const { token } = app.emailsTo(user.email).at(-1);
+  assert.equal((await browser.post('/api/auth/reset-password', { token, newPassword: 'Newpass123' })).status, 200);
+});
+
+test('the limits of a signed-in person do not touch others on the same network', async () => {
+  const busy = await app.signedIn();
+  const neighbour = await app.signedIn();
+  neighbour.browser.ip = busy.browser.ip;
+  const save = (browser) => browser.post('/api/auth/profile', { displayName: 'Name' });
+  let tries = 0;
+  while ((await save(busy.browser)).status === 200) {
+    tries += 1;
+    assert.ok(tries < 200, 'there must be a limit');
+  }
+  assert.equal((await save(neighbour.browser)).status, 200);
+});
+
+test('guessing the current password is stopped after 20 tries, also from changing addresses', async () => {
+  const { browser } = await app.signedIn();
+  const guess = (i) => {
+    browser.ip = `10.8.0.${i + 1}`;
+    return browser.post('/api/auth/change-password', { currentPassword: 'Wrong1234', newPassword: 'Newpass123' });
+  };
+  for (let i = 0; i < 20; i += 1) assert.equal((await guess(i)).status, 401);
+  assert.equal((await guess(20)).status, 429);
+});
+
+test('sign up, email requests and links are each limited to 20 per address', async () => {
+  const requests = {
+    signup: (i) => ({ email: `limit${i}@example.com`, password: PASSWORD }),
+    'forgot-password': () => ({ email: 'nobody@example.com' }),
+    'verify-email': () => ({ token: 'f'.repeat(64) }),
+    'reset-password': () => ({ token: 'f'.repeat(64), newPassword: PASSWORD }),
+  };
+  for (const [route, body] of Object.entries(requests)) {
+    const browser = app.client();
+    for (let i = 0; i < 20; i += 1) assert.notEqual((await browser.post(`/api/auth/${route}`, body(i))).status, 429, route);
+    assert.equal((await browser.post(`/api/auth/${route}`, body(20))).status, 429, route);
+  }
 });
 
 // ---------- Connections and settings ----------
