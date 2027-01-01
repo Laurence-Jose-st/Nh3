@@ -89,7 +89,8 @@ function inOrder(deviceCode, work) {
 }
 
 // arrivedAt = when the message came in, which can be a moment before its turn
-async function handleReading(deviceCode, text, arrivedAt) {
+// kept = an old message that the broker kept, and hands out again each time the backend connects
+async function handleReading(deviceCode, text, arrivedAt, kept) {
   let data;
   try {
     data = JSON.parse(text);
@@ -109,7 +110,11 @@ async function handleReading(deviceCode, text, arrivedAt) {
   }
 
   const recordedAt = db.readingTime(data.timestamp, arrivedAt);
-  const saved = await db.saveReading(deviceCode, data, recordedAt);
+  if (kept && recordedAt === arrivedAt) {
+    console.warn(`Ignored a kept message without a usable time from ${deviceCode}`);
+    return;
+  }
+  const saved = await db.saveReading(deviceCode, data, recordedAt, { kept });
   console.log(`Saved ${saved} values from ${deviceCode}`);
 
   // A late reading says nothing about now, so it is kept for History and the charts only.
@@ -126,7 +131,7 @@ async function handleReading(deviceCode, text, arrivedAt) {
   }
 }
 
-client.on('message', (topic, payload) => {
+client.on('message', (topic, payload, packet) => {
   // Topic format: devices/<deviceCode>/<readings|status>
   const [, deviceCode, type] = topic.split('/');
   const text = payload.toString();
@@ -134,7 +139,7 @@ client.on('message', (topic, payload) => {
   if (type === 'readings') {
     const arrivedAt = new Date();
     inOrder(deviceCode, () =>
-      handleReading(deviceCode, text, arrivedAt).catch((err) =>
+      handleReading(deviceCode, text, arrivedAt, packet.retain).catch((err) =>
         console.error(`Failed to save reading from ${deviceCode}:`, err.message)
       )
     );

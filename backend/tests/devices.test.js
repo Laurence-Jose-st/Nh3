@@ -224,6 +224,68 @@ test('one reading with a date in the future does not stay the "latest" value', a
   assert.equal((await browser.get('/api/devices/NH3-FUTURE/latest')).body.latest.temp.value, 21);
 });
 
+// ---------- Messages that arrive more than once ----------
+const HOUR = 60 * MINUTE;
+const csvRows = async (browser, code) => (await browser.get(`/api/devices/${code}/export.csv`)).text.trim().split('\r\n').slice(1);
+
+test('a message that arrives twice is saved once', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-TWICE', { owner: user, readings: false });
+  const message = { temp: 20, ph: 7, timestamp: fromNow(-MINUTE) };
+  await app.publish('NH3-TWICE', message);
+  await Promise.all([app.publish('NH3-TWICE', message), app.publish('NH3-TWICE', message)]);
+  await app.publish('NH3-TWICE', { ...message, chlorine: 0.5 }); // only the new part is added
+  assert.equal((await csvRows(browser, 'NH3-TWICE')).length, 3);
+  const { points } = (await browser.get('/api/devices/NH3-TWICE/series?sensor=temp&range=1h')).body;
+  assert.equal(points[0].count, 1);
+
+  // The same values at another time are a new reading
+  await app.publish('NH3-TWICE', { ...message, timestamp: fromNow(0) });
+  assert.equal((await csvRows(browser, 'NH3-TWICE')).length, 5);
+});
+
+test('an old message that the broker kept does not make a silent device online', async () => {
+  const { browser, user } = await app.signedIn();
+  const latest = async (code) => (await browser.get(`/api/devices/${code}/latest`)).body;
+  const old = { temp: 20, timestamp: fromNow(-3 * HOUR) };
+  // Saved before
+  await app.createDevice('NH3-KEPT', { owner: user, readings: false });
+  await app.publish('NH3-KEPT', old);
+  await app.age('readings', 'created_at', 'device_code = $1', ['NH3-KEPT'], 3 * 3600);
+  assert.equal((await latest('NH3-KEPT')).online, false);
+  await app.publish('NH3-KEPT', old, 'readings', { retain: true });
+  assert.equal((await latest('NH3-KEPT')).online, false);
+  assert.equal((await csvRows(browser, 'NH3-KEPT')).length, 1);
+
+  // Missed, because the backend was off: saved now, but still not a sign of life
+  await app.createDevice('NH3-MISSED', { owner: user, readings: false });
+  await app.publish('NH3-MISSED', old, 'readings', { retain: true });
+  const missed = await latest('NH3-MISSED');
+  assert.deepEqual([missed.online, missed.latest.temp.value], [false, 20]);
+  assert.ok(Math.abs(new Date(missed.lastSeen) - new Date(old.timestamp)) < MINUTE, 'last seen when it was measured');
+});
+
+test('a kept message without a usable time is ignored, because nobody knows when it was measured', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-NOTIME', { owner: user, readings: false });
+  await app.publish('NH3-NOTIME', { temp: 20 }, 'readings', { retain: true });
+  await app.publish('NH3-NOTIME', { temp: 20, timestamp: 'yesterday' }, 'readings', { retain: true });
+  assert.deepEqual(await csvRows(browser, 'NH3-NOTIME'), []);
+  await app.publish('NH3-NOTIME', { temp: 20 });
+  assert.equal((await csvRows(browser, 'NH3-NOTIME')).length, 1, 'a new message without a time is saved');
+});
+
+test('with two values for the same moment, both are kept and every page shows the last one', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-TIE', { owner: user, readings: false });
+  const timestamp = fromNow(-1000);
+  for (const temp of [20, 25, 22]) await app.publish('NH3-TIE', { temp, timestamp });
+  assert.equal((await csvRows(browser, 'NH3-TIE')).length, 3);
+  assert.equal((await browser.get('/api/devices/NH3-TIE/latest')).body.latest.temp.value, 22);
+  const { rows } = (await browser.get('/api/devices/NH3-TIE/history')).body;
+  assert.deepEqual(rows.map((row) => row.values.temp), [22]);
+});
+
 // ---------- History, chart and export ----------
 test('history groups sensors by time, newest first, with the worst status, a filter and pages', async () => {
   const { browser, user } = await app.signedIn();

@@ -274,9 +274,10 @@ async function startBackend({ env = {} } = {}) {
   }
 
   // A device sends a message. payload is an object (sent as JSON) or raw text.
-  async function publish(code, payload, type = 'readings') {
+  // retain: an old message that the broker kept, and hands out again when the backend connects.
+  async function publish(code, payload, type = 'readings', { retain = false } = {}) {
     const text = typeof payload === 'string' ? payload : JSON.stringify(payload);
-    mqtt.emit('message', `devices/${code}/${type}`, Buffer.from(text));
+    mqtt.emit('message', `devices/${code}/${type}`, Buffer.from(text), { retain });
     await settle();
   }
 

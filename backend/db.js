@@ -59,7 +59,10 @@ function readingTime(timestamp, now) {
 }
 
 // Saves one row per numeric sensor value, measured at recordedAt (see readingTime). Returns how many rows were saved.
-async function saveReading(deviceCode, reading, recordedAt) {
+// A value that is already there (same sensor, time and value) is a repeated message, and is not saved again.
+// kept = the broker kept this message from earlier. created_at says when a device was last heard from, so such a
+// message gets the time it was measured, not the time of today.
+async function saveReading(deviceCode, reading, recordedAt, { kept = false } = {}) {
   const sensors = [];
   const values = [];
   for (const [key, value] of Object.entries(reading)) {
@@ -71,13 +74,18 @@ async function saveReading(deviceCode, reading, recordedAt) {
   }
   if (sensors.length === 0) return 0;
 
-  await pool.query(
-    `insert into readings (device_code, sensor_type, value, recorded_at)
-     select $1::text, t.sensor, t.val, $4::timestamptz
-     from unnest($2::text[], $3::numeric[]) as t(sensor, val)`,
-    [deviceCode, sensors, values, recordedAt.toISOString()]
+  const { rowCount } = await pool.query(
+    `insert into readings (device_code, sensor_type, value, recorded_at, created_at)
+     select $1::text, t.sensor, t.val, $4::timestamptz,
+            case when $5::boolean then least(now(), $4::timestamptz) else now() end
+     from unnest($2::text[], $3::numeric[]) as t(sensor, val)
+     where not exists (
+       select 1 from readings r
+       where r.device_code = $1::text and r.sensor_type = t.sensor and r.recorded_at = $4::timestamptz and r.value = t.val
+     )`,
+    [deviceCode, sensors, values, recordedAt.toISOString(), kept]
   );
-  return sensors.length;
+  return rowCount;
 }
 
 async function listDevices() {
@@ -89,13 +97,14 @@ async function listDevices() {
 
 // since (here and below) hides what was saved before that time: the data of a previous owner. Empty = everything.
 
-// Newest value of each sensor for one device.
+// Newest value of each sensor for one device. With two values for the same moment, the last one saved counts
+// (the same in getHistoryPage).
 async function getLatest(deviceCode, since = null) {
   const { rows } = await pool.query(
     `select distinct on (sensor_type) sensor_type, value, recorded_at
      from readings
      where device_code = $1 and ($2::timestamptz is null or created_at >= $2::timestamptz)
-     order by sensor_type, recorded_at desc`,
+     order by sensor_type, recorded_at desc, id desc`,
     [deviceCode, since]
   );
   const latest = {};
@@ -145,7 +154,7 @@ const STATUS_RANK = { normal: 1, warning: 2, critical: 3 };
 // status (optional) = 'normal' | 'warning' | 'critical' keeps only the times with that worst status.
 const HISTORY_CTE = (where, statusRank) => `
   with joined as (
-    select r.recorded_at, r.sensor_type, r.value, l.min_value as lo, l.max_value as hi,
+    select r.id, r.recorded_at, r.sensor_type, r.value, l.min_value as lo, l.max_value as hi,
            coalesce(nullif(case when l.min_value is not null and l.max_value is not null
                                then l.max_value - l.min_value
                                else abs(coalesce(l.min_value, l.max_value)) end, 0), 1) as span
@@ -155,7 +164,7 @@ const HISTORY_CTE = (where, statusRank) => `
     where ${where}
   ),
   scored as (
-    select recorded_at, sensor_type, value,
+    select id, recorded_at, sensor_type, value,
            case
              when lo is null and hi is null then 0
              when greatest(coalesce(value - hi, -1e18), coalesce(lo - value, -1e18)) > 0 then
@@ -188,7 +197,7 @@ async function getHistoryPage(deviceCode, filter, { limit, offset }) {
      select p.recorded_at, p.rank, s.sensor_type, s.value
      from page p
      join scored s on s.recorded_at = p.recorded_at
-     order by p.recorded_at desc, s.sensor_type`,
+     order by p.recorded_at desc, s.sensor_type, s.id`,
     [...params, limit, offset]
   );
 
