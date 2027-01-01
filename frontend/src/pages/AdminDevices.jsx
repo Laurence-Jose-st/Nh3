@@ -217,7 +217,7 @@ export default function AdminDevices() {
         />
 
         <section aria-labelledby="register-heading" className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
-          <h2 id="register-heading" className="font-display text-xl font-semibold text-ink">
+          <h2 id="register-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
             Register a device code
           </h2>
           <form onSubmit={handleRegister} noValidate className="mt-4">
@@ -248,7 +248,7 @@ export default function AdminDevices() {
         </section>
 
         <section aria-labelledby="all-heading" className="rounded-[20px] border border-line bg-white p-5 sm:p-6">
-          <h2 id="all-heading" className="font-display text-xl font-semibold text-ink">
+          <h2 id="all-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
             All devices
           </h2>
           {loadError && <Message className="mt-4">{loadError}</Message>}

@@ -48,7 +48,7 @@ export default function Message({ type = 'error', title, id, className = '', chi
         className="mt-px h-5 w-5 shrink-0"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.75"
+        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden="true"

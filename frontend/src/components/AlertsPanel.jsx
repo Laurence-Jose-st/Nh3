@@ -52,7 +52,7 @@ export default function AlertsPanel({ deviceCode, data, error, hasLimits, limits
       className={`rounded-[20px] border border-line bg-white p-5 sm:p-6 ${className}`}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="alerts-heading" className="font-display text-xl font-semibold text-ink">
+        <h2 id="alerts-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
           Recent alerts
         </h2>
         {data && data.openCount > 0 && (
