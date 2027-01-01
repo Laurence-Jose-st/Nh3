@@ -17,6 +17,7 @@ import { saveBlob } from '../lib/download';
 import { formatReadingTime } from '../lib/format';
 import { buildHistoryQuery } from '../lib/history';
 import { formatValue, orderedSensorKeys, sensorInfo } from '../lib/sensors';
+import { shownTimeZone } from '../lib/timeZones';
 import { useHistory } from '../hooks/useHistory';
 import { useLimits } from '../hooks/useLimits';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -93,7 +94,10 @@ function HistoryBody({ device, sensorKeys }) {
     try {
       // The export covers every reading in the applied date range, not just the page on screen
       const blob = await apiDownload(
-        `/api/devices/${encodeURIComponent(deviceCode)}/export.csv?${buildHistoryQuery({ from: applied.from, to: applied.to })}`
+        `/api/devices/${encodeURIComponent(deviceCode)}/export.csv?${buildHistoryQuery(
+          { from: applied.from, to: applied.to },
+          { timeZone: shownTimeZone() || '' }
+        )}`
       );
       saveBlob(blob, `${deviceCode}-readings-${applied.from || 'start'}-to-${applied.to || 'now'}.csv`);
     } catch (err) {
@@ -278,7 +282,7 @@ function HistoryBody({ device, sensorKeys }) {
                   summary={`${first.toLocaleString('en-US')}–${last.toLocaleString('en-US')} of ${data.total.toLocaleString('en-US')}`}
                 />
                 <p className="mt-2 text-xs text-muted">
-                  Times are in your local time.
+                  {shownTimeZone() ? `Times are in the ${shownTimeZone().replace(/_/g, ' ')} time zone.` : 'Times are in your local time.'}
                   {hasLimits ? ' Status is the worst status among the sensors in that row, based on the current limits.' : ''}
                 </p>
               </div>

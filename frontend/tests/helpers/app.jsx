@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import App from '../../src/App';
 import AuthProvider from '../../src/auth/AuthProvider';
 import { setAccessToken } from '../../src/lib/api';
+import { setTimeZone } from '../../src/lib/timeZones';
 
 // How long a test waits for something to appear (the default of 1 second is short for a busy computer)
 configure({ asyncUtilTimeout: 3000 });
@@ -118,5 +119,6 @@ export async function openApp(path, fields, changes = {}) {
 export function closeApp() {
   cleanup();
   setAccessToken(null); // as after a reload of the page
+  setTimeZone(null);
   vi.unstubAllGlobals();
 }

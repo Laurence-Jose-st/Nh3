@@ -234,10 +234,11 @@ async function getReadingsForExport(deviceCode, filter) {
 }
 
 // Readings averaged into time buckets for charts (a week of 5-second readings is far too many points).
+// starts = when each bucket starts, oldest first.
 // Returns one row per bucket that has data: { t, avg, min, max, count }.
-async function getSeries(deviceCode, sensor, { from, to, bucketSeconds, since = null }) {
+async function getSeries(deviceCode, sensor, { from, to, starts, since = null }) {
   const { rows } = await pool.query(
-    `select to_timestamp(floor(extract(epoch from recorded_at) / $3::double precision) * $3::double precision) as bucket,
+    `select width_bucket(recorded_at, $3::timestamptz[]) as bucket,
             avg(value) as avg, min(value) as min, max(value) as max, count(*)::int as n
      from readings
      where device_code = $1 and sensor_type = $2
@@ -245,10 +246,10 @@ async function getSeries(deviceCode, sensor, { from, to, bucketSeconds, since = 
        and ($6::timestamptz is null or created_at >= $6::timestamptz)
      group by bucket
      order by bucket`,
-    [deviceCode, sensor, bucketSeconds, from.toISOString(), to.toISOString(), since]
+    [deviceCode, sensor, starts.map((start) => start.toISOString()), from.toISOString(), to.toISOString(), since]
   );
   return rows.map((r) => ({
-    t: r.bucket,
+    t: starts[r.bucket - 1],
     avg: Number(r.avg),
     min: Number(r.min),
     max: Number(r.max),

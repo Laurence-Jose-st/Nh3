@@ -10,6 +10,6 @@ export function withDevice({ online = true, lastSeen = new Date().toISOString(),
     [`${url}/limits`]: () => [200, { deviceCode: CODE, limits }],
     [`${url}/alerts`]: () => [200, { openCount: alerts.filter((alert) => !alert.resolvedAt).length, page: 1, pageSize: 10, total: alerts.length, totalPages: 1, alerts }],
     [`${url}/history`]: () => [200, { page: 1, pageSize: 10, total: history.length, totalPages: 1, rows: history }],
-    [`${url}/series`]: () => [200, { points: [], bucketSeconds: 900, from: lastSeen, to: lastSeen }],
+    [`${url}/series`]: () => [200, { points: [], starts: [], bucketSeconds: 900, from: lastSeen, to: lastSeen }],
   };
 }

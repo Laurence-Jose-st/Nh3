@@ -1,4 +1,5 @@
-import { CLOCK_OPTIONS, formatClock, formatDay } from './format';
+import { formatClock, formatDay } from './format';
+import { shownTimeZone } from './timeZones';
 
 export const RANGES = [
   { key: '1h', label: '1 hour' },
@@ -12,26 +13,22 @@ export function rangeLabel(key) {
   return found ? found.label : key;
 }
 
-// Gives every time bucket in the range a point, with null where the device sent nothing,
+// Gives every time bucket in the range (series.starts) a point, with null where the device sent nothing,
 // so the chart line breaks at gaps instead of drawing a straight line across them.
 export function fillBuckets(series) {
-  const size = series.bucketSeconds * 1000;
-  const from = new Date(series.from).getTime();
-  const to = new Date(series.to).getTime();
   const byTime = new Map(series.points.map((point) => [new Date(point.t).getTime(), point]));
 
-  const filled = [];
-  for (let t = Math.floor(from / size) * size; t <= to; t += size) {
+  return series.starts.map((start) => {
+    const t = new Date(start).getTime();
     const point = byTime.get(t);
-    filled.push({
+    return {
       t,
       avg: point ? point.avg : null,
       min: point ? point.min : null,
       max: point ? point.max : null,
       range: point ? [point.min, point.max] : null,
-    });
-  }
-  return filled;
+    };
+  });
 }
 
 // The reading that went furthest past a limit: { t, value }, or null when all stayed within the limits.
@@ -58,9 +55,8 @@ export function axisTicks(fromMs, toMs, count = 4) {
 }
 
 export function formatTick(ms, rangeKey) {
-  const date = new Date(ms);
-  if (rangeKey === '7d') return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  return date.toLocaleTimeString('en-US', CLOCK_OPTIONS);
+  if (rangeKey === '7d') return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: shownTimeZone() });
+  return formatClock(ms);
 }
 
 export function formatTooltipTime(ms) {

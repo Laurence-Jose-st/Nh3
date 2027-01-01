@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { endOfDayISO, startOfDayISO } from '../lib/dates';
+import { shownTimeZone } from '../lib/timeZones';
 
-// Averaged readings of one sensor between two days ("YYYY-MM-DD", in the user's time zone).
+// Averaged readings of one sensor between two days ("YYYY-MM-DD", in the time zone that is shown).
 // "to" can be empty, which means until now.
 // Loads once per change; the History page is not live.
 export function useRangeSeries(deviceCode, sensor, from, to) {
@@ -13,6 +14,7 @@ export function useRangeSeries(deviceCode, sensor, from, to) {
     let active = true;
     const params = new URLSearchParams({ sensor, from: startOfDayISO(from) });
     if (to) params.set('to', endOfDayISO(to));
+    if (shownTimeZone()) params.set('timeZone', shownTimeZone());
     api(`/api/devices/${encodeURIComponent(deviceCode)}/series?${params.toString()}`)
       .then((data) => {
         if (active) setState({ key, data, error: '' });

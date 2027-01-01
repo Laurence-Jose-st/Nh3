@@ -315,9 +315,65 @@ test('the CSV export holds the readings and cannot run a formula in a spreadshee
   const res = await browser.get('/api/devices/NH3-CSV/export.csv');
   assert.match(res.headers.get('content-type'), /text\/csv/);
   assert.equal(res.headers.get('cache-control'), 'no-store');
-  assert.match(res.text, /^device,timestamp,sensor,value\r\n/);
-  assert.match(res.text, /"NH3-CSV",\d{4}-[^,]+,"temp",21\.5/);
+  assert.match(res.text, /^device,timestamp,sensor,value,local time \(UTC\)\r\n/);
+  assert.match(res.text, /"NH3-CSV",\d{4}-[^,]+,"temp",21\.5,\d{4}-/);
   assert.ok(res.text.includes(`"'=HYPERLINK(""x"")"`));
+});
+
+// A device of a new user with one reading at each of these times. Returns (path) => the reply for that device.
+async function deviceWithReadingsAt(code, times) {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice(code, { owner: user, readings: false });
+  for (const at of times) {
+    await app.query("insert into readings (device_code, sensor_type, value, recorded_at) values ($1, 'temp', 20, $2)", [code, at]);
+  }
+  return (path) => browser.get(`/api/devices/${code}/${path}`);
+}
+
+test('the CSV has the time in UTC and in the time zone of the user', async () => {
+  const get = await deviceWithReadingsAt('NH3-CSVZONE', ['2026-03-07T17:30:05.250Z', '2026-07-01T03:00:00Z']);
+  const csv = async (query) => (await get(`export.csv${query}`)).text.trim().split('\r\n');
+  assert.deepEqual(await csv('?timeZone=Asia/Manila'), [
+    'device,timestamp,sensor,value,local time (Asia/Manila)',
+    '"NH3-CSVZONE",2026-03-07T17:30:05.250Z,"temp",20,2026-03-08 01:30:05',
+    '"NH3-CSVZONE",2026-07-01T03:00:00.000Z,"temp",20,2026-07-01 11:00:00',
+  ]);
+  const newYork = await csv('?timeZone=America/New_York'); // winter time, then summer time
+  assert.match(newYork[1], /,2026-03-07 12:30:05$/);
+  assert.match(newYork[2], /,2026-06-30 23:00:00$/);
+  for (const unknown of ['', '?timeZone=Mars/Base', '?timeZone=UTC&timeZone=x', '?timeZone=%0D%0A=1']) {
+    assert.match((await csv(unknown))[0], /local time \(UTC\)$/);
+  }
+});
+
+test('daily chart points follow the days of the user, also when the clocks change', async () => {
+  // New York: 5 hours behind UTC in winter, 4 in summer. The clocks changed on March 8.
+  const get = await deviceWithReadingsAt('NH3-DAYS', [
+    '2026-03-01T04:30:00Z', '2026-03-01T05:30:00Z', '2026-03-08T04:59:59Z', '2026-03-08T05:00:00Z', '2026-03-09T03:59:59Z',
+    '2026-06-02T03:30:00Z', '2026-06-02T04:30:00Z',
+  ]);
+  const series = async (zone, from, to) => (await get(`series?sensor=temp&timeZone=${zone}&from=${from}&to=${to}`)).body;
+  const times = (list) => list.map((t) => new Date(t).toISOString().slice(0, 16));
+  const days = await series('America/New_York', '2026-01-01T05:00:00Z', '2026-07-01T03:59:59.999Z');
+  assert.equal(days.bucketSeconds, 86400);
+  assert.deepEqual(days.points.map((p) => [times([p.t])[0], p.count]), [
+    ['2026-02-28T05:00', 1], ['2026-03-01T05:00', 1], ['2026-03-07T05:00', 1], ['2026-03-08T05:00', 2], ['2026-06-01T04:00', 1], ['2026-06-02T04:00', 1],
+  ]);
+  // One start for every day, without a hole or a double one
+  assert.equal(days.starts.length, 181);
+  assert.deepEqual(times([days.starts[0], days.starts[66], days.starts[67], days.starts[180]]), ['2026-01-01T05:00', '2026-03-08T05:00', '2026-03-09T04:00', '2026-06-30T04:00']);
+
+  // Points of 6 hours start at midnight, 6 AM, noon and 6 PM in Manila
+  const quarters = await series('Asia/Manila', '2026-02-28T16:00:00Z', '2026-04-15T15:59:59Z');
+  assert.equal(quarters.bucketSeconds, 6 * 3600);
+  assert.deepEqual(times(quarters.starts.slice(0, 3)), ['2026-02-28T16:00', '2026-02-28T22:00', '2026-03-01T04:00']);
+  assert.deepEqual(quarters.points.map((p) => [times([p.t])[0], p.count]), [['2026-03-01T04:00', 2], ['2026-03-08T04:00', 2], ['2026-03-08T22:00', 1]]);
+
+  // Whole hours in India are half hours in UTC. Without a known time zone it is UTC.
+  const hours = await series('Asia/Kolkata', '2026-02-28T18:30:00Z', '2026-03-09T18:29:59Z');
+  assert.equal(hours.bucketSeconds, 3600);
+  assert.deepEqual(times([hours.starts[0], hours.points[0].t]), ['2026-02-28T18:30', '2026-03-01T04:30']);
+  assert.deepEqual(times((await series('Mars/Base', '2026-02-28T18:30:00Z', '2026-03-09T18:29:59Z')).starts.slice(0, 2)), ['2026-02-28T18:00', '2026-02-28T19:00']);
 });
 
 test('the chart averages readings and refuses ranges that make no sense', async () => {

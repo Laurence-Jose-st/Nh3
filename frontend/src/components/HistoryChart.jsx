@@ -6,7 +6,8 @@ import { useRangeSeries } from '../hooks/useRangeSeries';
 import { chartRange } from '../lib/dates';
 import { sensorInfo } from '../lib/sensors';
 
-const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
+// A day has no time zone, so it is read and written in the same one
+const day = (value) => new Date(value).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const year = (value) => value.slice(0, 4);
 
 // "Jun 6 – Jun 12, 2026", or "Jun 6, 2026" for one day, or "Since Jun 6, 2026" without an end
