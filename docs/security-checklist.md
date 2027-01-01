@@ -106,6 +106,8 @@ scrolls sideways, and the buttons are easy to tap.
 - [ ] The real device sends UTC time in its `timestamp`.
 - [ ] The device sets its clock from the internet. With a clock that is more than 2 minutes slow, all its readings count
   as late and raise **no alerts**. The backend log then says "sends only late readings".
+- [ ] The device sends its values as numbers, without quotes: `"temp": 28.1`, not `"temp": "28.1"`. Other values are not
+  saved, and the backend log then says "is not a number".
 - [ ] When the backend is asleep or down, opening the site says so, instead of showing the sign-in page.
 - [ ] Repeat "Real emails" and "Stay signed in" from part 2 on the real address.
 
