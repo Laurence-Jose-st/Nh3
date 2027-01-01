@@ -19,7 +19,10 @@ export function RequireAuth({ children }) {
   }
   // After the first verified sign-in the one-time profile step comes once (it can be skipped).
   // Strictly false: a user object without the field never triggers it.
-  if (user.emailVerified && user.profileDone === false && location.pathname !== '/profile/setup') {
+  // Change password is left alone: the forced change above comes first, and sending it on from here would
+  // bounce a new admin between the two pages forever.
+  const ownStep = location.pathname === '/profile/setup' || location.pathname === '/change-password';
+  if (user.emailVerified && user.profileDone === false && !ownStep) {
     return <Navigate to="/profile/setup" replace state={{ from: location }} />;
   }
   return children;
