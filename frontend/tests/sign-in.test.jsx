@@ -121,7 +121,8 @@ test.each([
   expect((await dialog().findByRole('alert')).textContent).toBe(message);
   expect(app.path()).toBe('/dashboard');
   expect(confirm().disabled).toBe(false);
-  expect(document.activeElement).toBe(confirm()); // ready to try again with the keyboard
+  // Ready to try again with the keyboard. The dialog sets the focus just after it shows the message, so wait for it.
+  await waitFor(() => expect(document.activeElement).toBe(confirm()));
 
   broken = false;
   confirm().click();
