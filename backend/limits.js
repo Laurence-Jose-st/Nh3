@@ -51,8 +51,9 @@ router.get(
   handle(async (req, res) => {
     const { rows } = await db.query(
       `select sensor_type, min_value, max_value, updated_at
-       from sensor_limits where device_code = $1 order by sensor_type`,
-      [req.deviceCode]
+       from sensor_limits where device_code = $1 and ($2::timestamptz is null or updated_at >= $2::timestamptz)
+       order by sensor_type`,
+      [req.deviceCode, req.since]
     );
     const limits = {};
     for (const row of rows) limits[row.sensor_type] = toLimit(row);
@@ -103,10 +104,12 @@ router.delete(
     const sensor = req.params.sensor;
     if (!SENSOR_RE.test(sensor)) return res.status(400).json({ error: 'Choose a valid sensor' });
 
-    const { rowCount } = await db.query('delete from sensor_limits where device_code = $1 and sensor_type = $2', [
-      req.deviceCode,
-      sensor,
-    ]);
+    // An owner can only remove a limit they can see, never one kept from a previous owner
+    const { rowCount } = await db.query(
+      `delete from sensor_limits where device_code = $1 and sensor_type = $2
+         and ($3::timestamptz is null or updated_at >= $3::timestamptz)`,
+      [req.deviceCode, sensor, req.since]
+    );
     if (rowCount === 0) return res.status(404).json({ error: 'No limits are set for this sensor' });
     alerts.invalidateLimits(req.deviceCode);
     await alerts.reevaluateSensor(req.deviceCode, sensor); // resolves any open alert
@@ -131,8 +134,10 @@ const SEVERITY_SQL = `
 const ALERT_COLUMNS = `a.id, a.sensor_type, a.direction, a.limit_value, a.trigger_value, a.peak_value,
   a.opened_at, a.resolved_at, a.resolved_value, ${SEVERITY_SQL} as severity`;
 
+// $1 = device, $2 = req.sinceServer
 const ALERT_FROM = `from alerts a
-  left join sensor_limits l on l.device_code = a.device_code and l.sensor_type = a.sensor_type`;
+  left join sensor_limits l on l.device_code = a.device_code and l.sensor_type = a.sensor_type
+  where a.device_code = $1 and ($2::timestamptz is null or a.opened_at >= $2::timestamptz)`;
 
 const toAlert = (r) => ({
   id: String(r.id),
@@ -155,16 +160,17 @@ router.get(
   requireDeviceAccess,
   handle(async (req, res) => {
     const open = await db.query(
-      'select count(*)::int as n from alerts where device_code = $1 and resolved_at is null',
-      [req.deviceCode]
+      `select count(*)::int as n from alerts where device_code = $1 and resolved_at is null
+         and ($2::timestamptz is null or opened_at >= $2::timestamptz)`,
+      [req.deviceCode, req.sinceServer]
     );
     const order = 'order by (a.resolved_at is null) desc, a.opened_at desc, a.id desc';
 
     if (req.query.page === undefined) {
       const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
       const { rows } = await db.query(
-        `select ${ALERT_COLUMNS} ${ALERT_FROM} where a.device_code = $1 ${order} limit $2`,
-        [req.deviceCode, limit]
+        `select ${ALERT_COLUMNS} ${ALERT_FROM} ${order} limit $3`,
+        [req.deviceCode, req.sinceServer, limit]
       );
       return res.json({ deviceCode: req.deviceCode, openCount: open.rows[0].n, alerts: rows.map(toAlert) });
     }
@@ -176,9 +182,9 @@ router.get(
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const pageSize = Math.min(Math.max(parseInt(req.query.pageSize, 10) || 10, 1), 100);
 
-    const filtered = `select ${ALERT_COLUMNS} ${ALERT_FROM} where a.device_code = $1`;
-    const bySeverity = severity ? 'where severity = $2' : '';
-    const args = severity ? [req.deviceCode, severity] : [req.deviceCode];
+    const filtered = `select ${ALERT_COLUMNS} ${ALERT_FROM}`;
+    const bySeverity = severity ? 'where severity = $3' : '';
+    const args = severity ? [req.deviceCode, req.sinceServer, severity] : [req.deviceCode, req.sinceServer];
 
     const count = await db.query(`select count(*)::int as n from (${filtered}) x ${bySeverity}`, args);
     const total = count.rows[0].n;
@@ -188,7 +194,7 @@ router.get(
     const { rows } = await db.query(
       `select * from (${filtered}) x ${bySeverity}
        order by (resolved_at is null) desc, opened_at desc, id desc
-       limit ${severity ? '$3' : '$2'} offset ${severity ? '$4' : '$3'}`,
+       limit ${severity ? '$4' : '$3'} offset ${severity ? '$5' : '$4'}`,
       [...args, pageSize, (safePage - 1) * pageSize]
     );
     res.json({

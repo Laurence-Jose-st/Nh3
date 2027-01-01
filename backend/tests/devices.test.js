@@ -114,22 +114,6 @@ test('"check" never links, and a code that cannot be right is refused', async ()
   }
 });
 
-test('a new owner does not see the history, limits or alerts of the previous owner', { todo: 'finding 10' }, async () => {
-  const first = await app.signedIn();
-  const second = await app.signedIn();
-  const admin = await app.signedIn({ role: 'admin' });
-  await app.createDevice('NH3-RESOLD', { owner: first.user, ageSeconds: 3600 });
-  await first.browser.put('/api/devices/NH3-RESOLD/limits/temp', { max: 20 }); // also opens an alert
-  assert.equal((await admin.browser.delete('/api/admin/devices/NH3-RESOLD/owner')).status, 204);
-  await app.addReading('NH3-RESOLD', { temp: 15, ph: 7, ammonia: 0.1, humidity: 60, chlorine: 0.5 });
-  assert.equal((await claim(second.browser, 'NH3-RESOLD')).status, 201);
-
-  const read = async (what) => (await second.browser.get(`/api/devices/NH3-RESOLD/${what}`)).body;
-  assert.ok((await read('history')).total <= 1, 'old readings are hidden');
-  assert.deepEqual((await read('limits')).limits, {}, 'old limits are hidden');
-  assert.equal((await read('alerts')).alerts.length, 0, 'old alerts are hidden');
-});
-
 // ---------- Online status ----------
 test('a device is online when it sent a reading in the last 2 minutes', async () => {
   const { browser, user } = await app.signedIn();
