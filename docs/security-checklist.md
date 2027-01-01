@@ -104,6 +104,8 @@ scrolls sideways, and the buttons are easy to tap.
 - [ ] Each device has its own broker account, which can publish only to its own `devices/<code>/` topics. Otherwise one
   device could send readings as another.
 - [ ] The real device sends UTC time in its `timestamp`.
+- [ ] The device sets its clock from the internet. With a clock that is more than 2 minutes slow, all its readings count
+  as late and raise **no alerts**. The backend log then says "sends only late readings".
 - [ ] When the backend is asleep or down, opening the site says so, instead of showing the sign-in page.
 - [ ] Repeat "Real emails" and "Stay signed in" from part 2 on the real address.
 
@@ -112,3 +114,4 @@ scrolls sideways, and the buttons are easy to tap.
 - There is no limit on failed sign-ins per account, only per network (20 in 15 minutes).
 - Until an address is verified, a new sign-up with the same address replaces the account.
 - A device clock that is wrong by less than 30 days in the past is believed, because it looks like a saved-up reading.
+- Readings measured more than 2 minutes before they arrive are kept for History and the charts, but raise no alerts.

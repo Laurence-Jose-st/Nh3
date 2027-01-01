@@ -9,6 +9,7 @@ const db = require('./db');
 const auth = require('./auth');
 const devices = require('./devices');
 const alerts = require('./alerts');
+const freshness = require('./freshness');
 const limits = require('./limits');
 
 // ---------- Check required settings ----------
@@ -77,7 +78,18 @@ client.on('connect', () => {
   });
 });
 
-async function handleReading(deviceCode, text) {
+// Messages of one device are handled one after the other. Side by side, a newer reading could overtake an older one
+// and leave the alerts wrong.
+const queues = new Map(); // deviceCode -> the work that is still going on
+function inOrder(deviceCode, work) {
+  const done = (queues.get(deviceCode) || Promise.resolve()).then(work).finally(() => {
+    if (queues.get(deviceCode) === done) queues.delete(deviceCode);
+  });
+  queues.set(deviceCode, done);
+}
+
+// arrivedAt = when the message came in, which can be a moment before its turn
+async function handleReading(deviceCode, text, arrivedAt) {
   let data;
   try {
     data = JSON.parse(text);
@@ -96,12 +108,16 @@ async function handleReading(deviceCode, text) {
     return;
   }
 
-  const saved = await db.saveReading(deviceCode, data);
+  const recordedAt = db.readingTime(data.timestamp, arrivedAt);
+  const saved = await db.saveReading(deviceCode, data, recordedAt);
   console.log(`Saved ${saved} values from ${deviceCode}`);
+
+  // A late reading says nothing about now, so it is kept for History and the charts only.
+  if (freshness.checkLate(deviceCode, recordedAt, arrivedAt)) return;
 
   // Open or resolve alerts. A failure here must never lose the reading, which is already saved.
   try {
-    const results = await alerts.processReading(deviceCode, data);
+    const results = await alerts.processReading(deviceCode, data, { recordedAt, arrivedAt });
     for (const { sensor, action } of results) {
       if (action !== 'none') console.log(`Alert ${action}: ${deviceCode} ${sensor}`);
     }
@@ -116,8 +132,11 @@ client.on('message', (topic, payload) => {
   const text = payload.toString();
 
   if (type === 'readings') {
-    handleReading(deviceCode, text).catch((err) =>
-      console.error(`Failed to save reading from ${deviceCode}:`, err.message)
+    const arrivedAt = new Date();
+    inOrder(deviceCode, () =>
+      handleReading(deviceCode, text, arrivedAt).catch((err) =>
+        console.error(`Failed to save reading from ${deviceCode}:`, err.message)
+      )
     );
   } else if (type === 'status') {
     // Status can be plain text ("online" / "offline") or JSON like {"status":"online"}

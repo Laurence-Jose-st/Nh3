@@ -2,11 +2,10 @@ const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
 const alerts = require('./alerts');
+const { ONLINE_WINDOW_SECONDS, isOld } = require('./freshness');
 const { requireAuth, requireRole, requireVerified } = require('./auth');
 
 // ---------- Settings (change these in backend/.env, no code change needed) ----------
-// A device counts as online if its last reading arrived within this many seconds.
-const ONLINE_WINDOW_SECONDS = Number(process.env.ONLINE_WINDOW_SECONDS) || 120;
 // Sensors that every device must report to pass the setup check.
 const EXPECTED_SENSORS = (process.env.EXPECTED_SENSORS || 'temp,ph,ammonia,humidity,chlorine')
   .split(',')
@@ -82,12 +81,6 @@ function normalizeCode(value) {
 // "before it", because the last reading can still be on its way into the database.
 const OFFLINE_GRACE_SECONDS =
   process.env.OFFLINE_GRACE_SECONDS !== undefined ? Number(process.env.OFFLINE_GRACE_SECONDS) : 3;
-
-// Whether a value was measured longer ago than the online window. It is then not a current value, even when the
-// device itself is online: one sensor may have stopped, or the device is sending what it saved up while offline.
-function isOld(recordedAt) {
-  return Date.now() - new Date(recordedAt).getTime() > ONLINE_WINDOW_SECONDS * 1000;
-}
 
 // ageSeconds = how long ago the newest reading was saved (null/undefined = never)
 function computeOnline(deviceCode, ageSeconds) {
@@ -405,6 +398,7 @@ router.get(
   requireDeviceAccess,
   handle(async (req, res) => {
     const latest = await db.getLatest(req.deviceCode, req.since);
+    // A value can be old even when the device is online: one sensor may have stopped
     for (const reading of Object.values(latest)) reading.stale = isOld(reading.recordedAt);
     const seen = (await getLastSeenMap([req.deviceCode]))[req.deviceCode];
     res.json({
