@@ -1,4 +1,5 @@
 const db = require('./db');
+const { ONLINE_WINDOW_SECONDS } = require('./freshness');
 
 // A value must come back inside its limits by this fraction of the range before an alert
 // resolves (5% of the range, inside the 10% "near limit" zone shown on the dashboard).
@@ -123,22 +124,28 @@ async function applyToSensor(deviceCode, sensor, value, when, limit) {
   return action.type;
 }
 
-// Called for every reading the backend saves. Alert times are the server's own clock
+// Time of the newest value that was compared with its limits, per device and sensor. An older one that arrives after
+// it must not change the alert.
+const newestSeen = new Map();
+
+// Called for every reading that is not late. Alert times are the server's own clock
 // (the device's clock can be wrong, and the website compares them with its own).
-async function processReading(deviceCode, reading) {
+async function processReading(deviceCode, reading, { recordedAt, arrivedAt }) {
   const limits = await getLimits(deviceCode);
   const results = [];
-  const when = new Date();
   for (const [sensor, value] of Object.entries(reading)) {
     if (sensor === 'timestamp' || sensor === 'receivedAt') continue;
     if (typeof value !== 'number' || !Number.isFinite(value) || !limits[sensor]) continue;
-    results.push({ sensor, action: await applyToSensor(deviceCode, sensor, value, when, limits[sensor]) });
+    const key = `${deviceCode}/${sensor}`;
+    if (recordedAt < newestSeen.get(key)) continue;
+    newestSeen.set(key, recordedAt);
+    results.push({ sensor, action: await applyToSensor(deviceCode, sensor, value, arrivedAt, limits[sensor]) });
   }
   return results;
 }
 
 // Called after limits are saved or cleared, so the alert follows the new limits straight away
-// instead of waiting for the next reading.
+// instead of waiting for the next reading. It uses the newest reading that was not late when it arrived.
 async function reevaluateSensor(deviceCode, sensor) {
   const limit = (await getLimits(deviceCode))[sensor];
   const now = new Date();
@@ -153,8 +160,9 @@ async function reevaluateSensor(deviceCode, sensor) {
   const { rows } = await db.query(
     `select r.value from readings r join user_devices ud on ud.device_code = r.device_code
      where r.device_code = $1 and r.sensor_type = $2 and r.created_at >= ud.linked_at
+       and r.recorded_at >= r.created_at - make_interval(secs => $3)
      order by r.recorded_at desc, r.id desc limit 1`,
-    [deviceCode, sensor]
+    [deviceCode, sensor, ONLINE_WINDOW_SECONDS]
   );
   if (rows[0]) await applyToSensor(deviceCode, sensor, Number(rows[0].value), now, limit);
 }

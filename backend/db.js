@@ -49,7 +49,7 @@ const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 // When a reading was taken. Accepts an ISO date, or Unix time in seconds or milliseconds. Anything else, or a time
 // that is not believable, becomes the time of arrival.
-function readingTime(timestamp, now = new Date()) {
+function readingTime(timestamp, now) {
   let time = NaN;
   if (typeof timestamp === 'string') time = new Date(timestamp).getTime();
   // As milliseconds, numbers this small are dates before 1974, so they must be seconds
@@ -58,8 +58,8 @@ function readingTime(timestamp, now = new Date()) {
   return believable ? new Date(time) : now;
 }
 
-// Saves one row per numeric sensor value. Returns how many rows were saved.
-async function saveReading(deviceCode, reading) {
+// Saves one row per numeric sensor value, measured at recordedAt (see readingTime). Returns how many rows were saved.
+async function saveReading(deviceCode, reading, recordedAt) {
   const sensors = [];
   const values = [];
   for (const [key, value] of Object.entries(reading)) {
@@ -70,8 +70,6 @@ async function saveReading(deviceCode, reading) {
     }
   }
   if (sensors.length === 0) return 0;
-
-  const recordedAt = readingTime(reading.timestamp);
 
   await pool.query(
     `insert into readings (device_code, sensor_type, value, recorded_at)
@@ -255,6 +253,7 @@ module.exports = {
   query,
   testConnection,
   deviceExists,
+  readingTime,
   saveReading,
   listDevices,
   getLatest,

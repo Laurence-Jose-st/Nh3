@@ -1,5 +1,5 @@
 // Limits and alerts
-const { test, before, after } = require('node:test');
+const { test, before, after, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const { startBackend } = require('./helpers/backend');
 
@@ -76,6 +76,95 @@ test('messages arriving at the same moment open only one alert', async () => {
   const code = await device('NH3-A3');
   await Promise.all([31, 32, 33].map((temp) => app.publish(code, { temp })));
   assert.equal((await alertsOf(code)).alerts.length, 1);
+});
+
+// ---------- Late readings: measured more than 2 minutes before they arrived ----------
+const MINUTE = 60 * 1000;
+const sendLate = (code, temp, lateMs) => app.publish(code, { temp, timestamp: new Date(Date.now() - lateMs).toISOString() });
+
+test('a late reading is saved, but opens no alert', async () => {
+  const code = await device('NH3-LATE1');
+  await send(code, 25);
+  await sendLate(code, 35, 3 * 60 * MINUTE);
+  await sendLate(code, 36, 2 * MINUTE + 5000);
+  assert.deepEqual((await alertsOf(code)).alerts, []);
+  const values = (await browser.get(`/api/devices/${code}/history`)).body.rows.map((row) => row.values.temp);
+  assert.deepEqual(values, [25, 36, 35], 'History has all three');
+});
+
+test('a late reading neither closes an open alert nor changes its peak', async () => {
+  const code = await device('NH3-LATE2');
+  await send(code, 35);
+  await sendLate(code, 25, 3 * 60 * MINUTE);
+  await sendLate(code, 50, 3 * 60 * MINUTE);
+  const { alerts, openCount } = await alertsOf(code);
+  assert.deepEqual([alerts.length, openCount, alerts[0].peakValue], [1, 1, 35]);
+});
+
+test('a reading up to 2 minutes old still counts', async () => {
+  const code = await device('NH3-LATE3');
+  await sendLate(code, 35, 110 * 1000);
+  assert.equal((await alertsOf(code)).openCount, 1);
+});
+
+test('saving limits does not open an alert for a late reading', async () => {
+  const code = await device('NH3-LATE4', null);
+  await sendLate(code, 35, 10 * MINUTE);
+  await setLimit(code, { max: 30 });
+  assert.deepEqual((await alertsOf(code)).alerts, []);
+  await send(code, 25);
+  await sendLate(code, 35, 10 * MINUTE);
+  await setLimit(code, { max: 20 });
+  assert.equal((await alertsOf(code)).alerts[0].peakValue, 25, 'the newest reading that was on time is used');
+});
+
+test('messages that arrive together are handled in order', async () => {
+  for (let i = 0; i < 5; i += 1) {
+    const code = await device(`NH3-ORDER${i}`);
+    await Promise.all([35, 25, 36, 24].map((temp) => app.publish(code, { temp })));
+    const { alerts, openCount } = await alertsOf(code);
+    assert.deepEqual([alerts.map((a) => a.peakValue), openCount], [[36, 35], 0]);
+  }
+});
+
+test('a reading that arrives after a newer one does not change the alert', async () => {
+  const code = await device('NH3-SWAP');
+  await sendLate(code, 35, 1000);
+  await sendLate(code, 25, 30 * 1000);
+  assert.equal((await alertsOf(code)).openCount, 1);
+});
+
+test('a broken message does not hold up the next ones', async () => {
+  const code = await device('NH3-BROKEN');
+  await Promise.all(['{', { temp: 1e300 }, { temp: 35 }].map((message) => app.publish(code, message)));
+  assert.equal((await alertsOf(code)).openCount, 1);
+});
+
+test('a device that keeps sending late readings is reported in the log, at most once an hour', async (t) => {
+  t.after(() => mock.timers.reset());
+  mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const warnings = (code) => app.logs.filter((line) => line.includes(code) && /only late readings/.test(line));
+  const code = await device('NH3-CLOCK');
+  const healthy = await device('NH3-CATCHUP');
+  await sendLate(code, 25, 5 * MINUTE);
+  await sendLate(healthy, 25, 5 * MINUTE);
+  mock.timers.tick(MINUTE);
+  await sendLate(code, 25, 5 * MINUTE);
+  await send(healthy, 25); // it was only sending what it had saved up
+  assert.equal(warnings(code).length, 0, 'not at once');
+
+  mock.timers.tick(MINUTE + 1000);
+  await sendLate(code, 25, 5 * MINUTE);
+  await sendLate(healthy, 25, 5 * MINUTE);
+  assert.equal(warnings(code).length, 1);
+  assert.match(warnings(code)[0], /5 minutes.*no alerts.*clock/);
+  mock.timers.tick(30 * MINUTE);
+  await sendLate(code, 25, 5 * MINUTE);
+  assert.equal(warnings(code).length, 1);
+  mock.timers.tick(31 * MINUTE);
+  await sendLate(code, 25, 5 * MINUTE);
+  assert.equal(warnings(code).length, 2);
+  assert.equal(warnings(healthy).length, 0);
 });
 
 test('exactly at the limit, or without limits, there is no alert', async () => {
