@@ -103,8 +103,8 @@ export default function ListboxSelect({ label, id, value, onChange, options, var
 
   const inline = variant === 'inline';
   const triggerClass = inline
-    ? 'flex h-11 w-full items-center gap-2 rounded-xl border border-field bg-white pl-3 pr-9 text-left text-sm'
-    : 'mt-1 flex min-h-[46px] w-full items-center rounded-[9px] border border-field bg-white py-2.5 pl-3 pr-9 text-left text-base text-ink shadow-sm';
+    ? 'flex h-11 w-full items-center gap-2 rounded-xl border border-field bg-white pl-3 pr-9 text-left text-sm text-ink'
+    : 'mt-1 flex h-11 w-full items-center rounded-[10px] border border-field bg-white pl-3 pr-9 text-left text-base text-ink sm:text-sm';
 
   return (
     <div ref={wrapper} className={`relative min-w-0 ${className}`}>

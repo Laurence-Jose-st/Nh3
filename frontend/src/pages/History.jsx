@@ -170,7 +170,7 @@ function HistoryBody({ device, sensorKeys }) {
           <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-[10px] bg-brand-soft text-brand">
             <Icon name="calendar" className="h-5 w-5" />
           </span>
-          <h2 id="readings-heading" className="mt-3 font-display text-xl font-semibold text-ink">
+          <h2 id="readings-heading" className="mt-3 font-display text-[22px] font-semibold leading-tight text-ink">
             No readings in this range
           </h2>
           <p className="mt-2 text-sm text-muted">Choose another date range to view or export readings.</p>
@@ -178,7 +178,7 @@ function HistoryBody({ device, sensorKeys }) {
       ) : (
         <section aria-labelledby="readings-heading" className="rounded-[20px] border border-line bg-white">
           <div className="flex items-center justify-between gap-3 px-5 pt-4 sm:pt-5">
-            <h2 id="readings-heading" className="font-display text-xl font-semibold text-ink">
+            <h2 id="readings-heading" className="font-display text-[22px] font-semibold leading-tight text-ink">
               Readings
             </h2>
             <div className="flex items-center gap-2">
