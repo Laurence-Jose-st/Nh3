@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import MaskedEmail from './MaskedEmail';
 import Message from './Message';
 import { api } from '../lib/api';
 import { useAuth } from '../auth/useAuth';
@@ -12,6 +13,7 @@ export default function VerifyBanner() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [showEmail, setShowEmail] = useState(false); // hidden until the eye button is pressed, as on the Profile page
 
   // The link may be opened in another tab or on a phone: check again when the person comes back here
   useEffect(() => {
@@ -41,17 +43,21 @@ export default function VerifyBanner() {
     setBusy(false);
   }
 
+  const address = (
+    <MaskedEmail email={user.email} shown={showEmail} onToggle={() => setShowEmail((v) => !v)} className="max-w-full align-bottom font-semibold" />
+  );
+
   return (
     <Message type="warning" title="Verify your email" className="mb-4 sm:mb-6">
       <p>
         {sent ? (
           <>
-            We sent a new link to <span className="break-words font-semibold">{user.email}</span>. Check your inbox and
+            We sent a new link to {address}. Check your inbox and
             Spam folder.
           </>
         ) : (
           <>
-            Open the link we sent to <span className="break-words font-semibold">{user.email}</span> to confirm your
+            Open the link we sent to {address} to confirm your
             address. Until then you can’t add a device.
           </>
         )}
