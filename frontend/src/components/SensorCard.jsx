@@ -25,7 +25,7 @@ export default function SensorCard({ sensorKey, reading, limit, status = 'unset'
       <h3 className="mt-3 text-sm font-semibold text-ink">{info.label}</h3>
       <p className="mt-1 flex items-baseline gap-1.5 text-ink">
         <span className="font-display text-[30px] font-semibold leading-tight sm:text-4xl">
-          {formatValue(sensorKey, reading.value)}
+          {formatValue(sensorKey, reading.value, limit)}
         </span>
         {info.unit && <span className="text-xs font-semibold text-muted">{info.unit}</span>}
       </p>

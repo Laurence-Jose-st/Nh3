@@ -11,7 +11,7 @@ import StatusChip from '../components/StatusChip';
 import { btnPrimary } from '../components/buttons';
 import { api } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { formatValue, sensorInfo } from '../lib/sensors';
+import { alertLimit, formatLimit, formatValue, sensorInfo } from '../lib/sensors';
 import { useAlertsPage } from '../hooks/useAlertsPage';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -61,8 +61,8 @@ function AlertCard({ alert, deviceName }) {
           <div className="min-w-0">
             <h2 className="font-display text-lg font-semibold leading-tight text-ink">{shortLabel(alert.sensor)}</h2>
             <p className="mt-1 text-sm text-muted">
-              {formatValue(alert.sensor, alert.peakValue)}
-              {unit}, limit {formatValue(alert.sensor, alert.limit)}
+              {formatValue(alert.sensor, alert.peakValue, alertLimit(alert))}
+              {unit}, limit {formatLimit(alert.sensor, alert.limit)}
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-brand-ink">
               <Icon name="sensor" className="h-3.5 w-3.5 shrink-0" />

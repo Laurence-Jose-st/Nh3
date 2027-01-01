@@ -1,4 +1,4 @@
-import { formatValue, sensorInfo } from './sensors';
+import { formatLimit, sensorInfo } from './sensors';
 
 // A value counts as "near the limit" when it is within this fraction of the range from a limit
 export const NEAR_LIMIT_FRACTION = 0.1;
@@ -46,7 +46,7 @@ export function sensorStatus(value, limit) {
 export function describeLimit(sensorKey, limit) {
   const { unit } = sensorInfo(sensorKey);
   const suffix = unit ? ` ${unit}` : '';
-  const fmt = (value) => formatValue(sensorKey, value);
+  const fmt = (value) => formatLimit(sensorKey, value);
   if (limit.min !== null && limit.max !== null) return `${fmt(limit.min)} – ${fmt(limit.max)}${suffix}`;
   if (limit.max !== null) return `max ${fmt(limit.max)}${suffix}`;
   return `min ${fmt(limit.min)}${suffix}`;
@@ -56,7 +56,7 @@ export function describeLimit(sensorKey, limit) {
 export function describeTarget(sensorKey, limit) {
   const { unit } = sensorInfo(sensorKey);
   const suffix = unit ? ` ${unit}` : '';
-  const fmt = (value) => formatValue(sensorKey, value);
+  const fmt = (value) => formatLimit(sensorKey, value);
   if (limit.min !== null && limit.max !== null) return `${fmt(limit.min)}–${fmt(limit.max)}${suffix}`;
   if (limit.max !== null) return `Max ${fmt(limit.max)}${suffix}`;
   return `Min ${fmt(limit.min)}${suffix}`;

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import Message from './Message';
 import { AlertsSkeleton } from './Skeleton';
 import StatusChip from './StatusChip';
-import { formatValue, sensorInfo } from '../lib/sensors';
+import { alertLimit, formatValue, sensorInfo } from '../lib/sensors';
 import { sensorStatus } from '../lib/limits';
 import { btnSecondary } from './buttons';
 import { formatWhen } from '../lib/format';
@@ -26,7 +26,7 @@ function AlertItem({ alert, limit, now }) {
           {info.label} {alert.direction === 'high' ? 'above' : 'below'} limit
         </p>
         <p className="mt-1.5 text-xs text-muted">
-          {formatWhen(alert.openedAt, now)} · {formatValue(alert.sensor, alert.peakValue)}
+          {formatWhen(alert.openedAt, now)} · {formatValue(alert.sensor, alert.peakValue, alertLimit(alert))}
           {unit}
           {!open && ` · resolved ${formatWhen(alert.resolvedAt, now)}`}
         </p>
