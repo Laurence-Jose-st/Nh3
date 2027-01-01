@@ -11,6 +11,9 @@ const USER = {
   timeZone: null, avatar: 'a1', profileDone: true, onboardingHidden: true, createdAt: '2026-12-01T00:00:00Z',
 };
 
+// What the backend answers when the temporary password is chosen again
+const SAME_PASSWORD = [422, { error: 'Choose a password that is different from the temporary one.' }];
+
 // Opens path as the given user (only the fields that differ from USER), or as a visitor with null.
 // Returns { visited, path(), calls }: the addresses the app went through, the current one, and the API calls.
 export async function openApp(path, fields) {
@@ -18,7 +21,9 @@ export async function openApp(path, fields) {
   const calls = [];
   const replies = {
     'POST /api/auth/refresh': () => (user ? [200, { accessToken: 'test', user }] : [401, { error: 'Not logged in' }]),
-    'POST /api/auth/change-password': () => {
+    'POST /api/auth/reset-password': () => SAME_PASSWORD,
+    'POST /api/auth/change-password': ({ currentPassword, newPassword }) => {
+      if (newPassword === currentPassword) return SAME_PASSWORD;
       user = { ...user, mustChangePassword: false };
       return [200, { accessToken: 'test', user }];
     },
@@ -33,7 +38,7 @@ export async function openApp(path, fields) {
     const key = `${method} ${new URL(url).pathname}`;
     calls.push({ key, body: body && JSON.parse(body) });
     if (!replies[key]) throw new Error(`The pretend backend has no reply for ${key}`);
-    const [status, data] = replies[key]();
+    const [status, data] = replies[key](calls.at(-1).body);
     return Response.json(data, { status });
   });
 

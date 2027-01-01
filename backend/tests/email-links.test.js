@@ -102,6 +102,16 @@ test('a weak new password does not use up the reset link', async () => {
   assert.equal((await visitor.post('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD })).status, 200);
 });
 
+test('a reset link cannot set the temporary password again, and is not used up by trying', async () => {
+  const user = await app.createUser({ mustChangePassword: true });
+  const token = await resetToken(user);
+  const reset = (newPassword) => app.client().post('/api/auth/reset-password', { token, newPassword });
+  const same = await reset(PASSWORD);
+  assert.equal(same.status, 422);
+  assert.match(same.body.error, /different from the temporary one/);
+  assert.equal((await reset(NEW_PASSWORD)).status, 200);
+});
+
 test('reset refuses unknown, expired and replaced links', async () => {
   const user = await app.createUser();
   const visitor = app.client();
@@ -178,8 +188,7 @@ test('the password link needs a sign-in, a verified email and no temporary passw
   const unverified = await app.signedIn({ verified: false });
   assert.equal((await unverified.browser.post('/api/auth/password-link')).status, 400);
   const temporary = await app.signedIn({ mustChangePassword: true });
-  // 400 today; 403 once finding 3 is fixed for every route
-  assert.ok([400, 403].includes((await temporary.browser.post('/api/auth/password-link')).status));
+  assert.equal((await temporary.browser.post('/api/auth/password-link')).status, 403);
   for (const { user } of [unverified, temporary]) assert.equal(app.emailsTo(user.email).length, 0);
 });
 
