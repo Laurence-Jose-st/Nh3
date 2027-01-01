@@ -31,15 +31,15 @@ const STATUS_CHOICES = [
 ];
 
 // A value with its unit, for example "0.18 mg/L"; "—" when the device sent nothing for that sensor at that time
-function cellText(sensorKey, value) {
+function cellText(sensorKey, value, limit) {
   if (value === undefined || value === null) return '—';
   const { unit } = sensorInfo(sensorKey);
-  return `${formatValue(sensorKey, value)}${unit ? ` ${unit}` : ''}`;
+  return `${formatValue(sensorKey, value, limit)}${unit ? ` ${unit}` : ''}`;
 }
 
 // Short form for the phone list, where there is no column heading: "pH 7.2", "58 % humidity", "0.12 mg/L ammonia"
-function phoneText(sensorKey, value) {
-  const text = cellText(sensorKey, value);
+function phoneText(sensorKey, value, limit) {
+  const text = cellText(sensorKey, value, limit);
   if (text === '—') return text;
   if (sensorKey === 'ph') return `pH ${text}`;
   if (sensorKey === 'humidity') return `${text} humidity`;
@@ -240,7 +240,7 @@ function HistoryBody({ device, sensorKeys }) {
                         <td className="px-3 py-4 text-ink">{formatReadingTime(row.recordedAt)}</td>
                         {sensorKeys.map((key) => (
                           <td key={key} className="whitespace-nowrap px-3 py-4 text-ink">
-                            {cellText(key, row.values[key])}
+                            {cellText(key, row.values[key], limits[key])}
                           </td>
                         ))}
                         <td className="whitespace-nowrap px-3 py-4">
@@ -260,7 +260,7 @@ function HistoryBody({ device, sensorKeys }) {
                       <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-5 text-muted">
                         {sensorKeys.map((key) => (
                           <span key={key} className="whitespace-nowrap">
-                            {phoneText(key, row.values[key])}
+                            {phoneText(key, row.values[key], limits[key])}
                           </span>
                         ))}
                       </p>

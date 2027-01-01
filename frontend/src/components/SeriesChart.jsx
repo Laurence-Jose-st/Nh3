@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatValue, sensorInfo } from '../lib/sensors';
+import { formatLimit, formatValue, sensorInfo } from '../lib/sensors';
 import { axisTicks, bucketLabel, fillBuckets, formatTick, furthestPastLimit, formatTooltipTime } from '../lib/series';
 
 const BRAND = '#1e6fe0';
@@ -8,18 +8,18 @@ const LIMIT_LINE = '#b07a14'; // 3.7:1 on white
 const PEAK = '#b45309';
 const MUTED = '#51607a';
 
-function ChartTooltip({ active, payload, sensor }) {
+function ChartTooltip({ active, payload, sensor, limit }) {
   if (!active || !payload || payload.length === 0) return null;
   const point = payload[0].payload;
   if (point.avg === null) return null;
   const { unit } = sensorInfo(sensor);
-  const withUnit = (value) => `${formatValue(sensor, value)}${unit ? ` ${unit}` : ''}`;
+  const withUnit = (value) => `${formatValue(sensor, value, limit)}${unit ? ` ${unit}` : ''}`;
   return (
     <div className="rounded-lg border border-line bg-white px-3 py-2 text-sm shadow-card">
       <p className="font-medium text-ink">{formatTooltipTime(point.t)}</p>
       <p className="text-ink">Average: {withUnit(point.avg)}</p>
       <p className="text-xs text-muted">
-        Low {formatValue(sensor, point.min)} · High {formatValue(sensor, point.max)}
+        Low {formatValue(sensor, point.min, limit)} · High {formatValue(sensor, point.max, limit)}
       </p>
     </div>
   );
@@ -92,7 +92,7 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
               tickLine={false}
               axisLine={false}
             />
-            <Tooltip content={<ChartTooltip sensor={sensor} />} />
+            <Tooltip content={<ChartTooltip sensor={sensor} limit={limit} />} />
             {upper !== null && <ReferenceLine y={upper} stroke={LIMIT_LINE} strokeDasharray="5 5" />}
             {lower !== null && <ReferenceLine y={lower} stroke={LIMIT_LINE} strokeDasharray="5 5" />}
             <Area
@@ -139,14 +139,14 @@ export default function SeriesChart({ series, sensor, tickKey, limit, label }) {
         <p className="font-medium text-warn-text">
           {upper !== null && (
             <span>
-              Upper limit: {formatValue(sensor, upper)}
+              Upper limit: {formatLimit(sensor, upper)}
               {unit}
             </span>
           )}
           {upper !== null && lower !== null && <span aria-hidden="true"> · </span>}
           {lower !== null && (
             <span>
-              Lower limit: {formatValue(sensor, lower)}
+              Lower limit: {formatLimit(sensor, lower)}
               {unit}
             </span>
           )}
