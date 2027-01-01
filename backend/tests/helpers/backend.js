@@ -98,11 +98,19 @@ function parseEmail(raw) {
 // gmail.fail = true makes sending fail; gmail.delayMs makes it slow
 function catchGmail() {
   const outbox = [];
-  const gmail = { fail: false, delayMs: 0 };
+  const gmail = { fail: false, delayMs: 0, pending: 0 };
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     const { hostname } = new URL(url);
     if (hostname === '127.0.0.1') return realFetch(url, options);
+    gmail.pending += 1;
+    try {
+      return await googleReply(hostname, options);
+    } finally {
+      gmail.pending -= 1;
+    }
+  };
+  async function googleReply(hostname, options) {
     if (hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'test', expires_in: 3600 });
     if (hostname === 'gmail.googleapis.com') {
       if (gmail.delayMs) await new Promise((resolve) => setTimeout(resolve, gmail.delayMs));
@@ -111,7 +119,7 @@ function catchGmail() {
       return Response.json({ id: 'test' });
     }
     throw new Error(`Tests must not reach ${hostname}`);
-  };
+  }
   return { outbox, gmail };
 }
 
@@ -175,6 +183,7 @@ async function startBackend({ env = {} } = {}) {
       setCookie: '', // the last Set-Cookie header
       token: null,
       async send(method, url, body, headers = {}) {
+        const start = performance.now();
         const res = await fetch(base + url, {
           method,
           headers: {
@@ -193,6 +202,8 @@ async function startBackend({ env = {} } = {}) {
           self.cookie = setCookie.match(/^refresh_token=([^;]*)/)[1] || null;
         }
         const text = await res.text();
+        const ms = performance.now() - start; // how long the person waited
+        await settle(); // the backend may still be sending an email after its reply
         let json = null;
         try {
           json = JSON.parse(text);
@@ -200,7 +211,7 @@ async function startBackend({ env = {} } = {}) {
           // not JSON (a CSV file, or an empty reply)
         }
         if (json && json.accessToken) self.token = json.accessToken;
-        return { status: res.status, headers: res.headers, text, body: json };
+        return { status: res.status, headers: res.headers, text, body: json, ms };
       },
       get: (url, headers) => self.send('GET', url, undefined, headers),
       post: (url, body = {}, headers) => self.send('POST', url, body, headers),
@@ -254,11 +265,11 @@ async function startBackend({ env = {} } = {}) {
     }
   }
 
-  // Waits until the backend has finished its database work for a device message
+  // Waits until the backend has finished its database work and its emails
   async function settle() {
-    for (let quiet = 0; quiet < 5; ) {
+    for (let quiet = 0; quiet < 10; ) {
       await new Promise((resolve) => setImmediate(resolve));
-      quiet = database.state.pending === 0 ? quiet + 1 : 0;
+      quiet = database.state.pending + gmail.pending === 0 ? quiet + 1 : 0;
     }
   }
 

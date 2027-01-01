@@ -139,6 +139,12 @@ async function cooldownLeft(userId, purpose) {
   return rows[0] ? rows[0].left : 0;
 }
 
+// Does work after the reply was sent. Sending an email takes a moment, so waiting for it would show from the
+// outside whether there was an account to send it to. Problems only go to the log.
+function afterReply(what, work) {
+  work().catch((err) => console.error(`${what} failed:`, err.message));
+}
+
 async function sendVerification(user) {
   const token = await createEmailToken(user.id, 'verify', VERIFY_HOURS);
   await mailer.sendMail(mailer.verifyEmail(user.email, `${APP_URL}/verify-email?token=${token}`));
@@ -330,17 +336,15 @@ router.post('/signup', signUpLimiter, async (req, res) => {
       if (err.code !== '23505') throw err;
     }
 
-    try {
+    res.status(201).json(reply);
+    // If this fails the account still exists, and the person can ask for another email after signing in.
+    afterReply('Sending the sign up email', async () => {
       if (user) {
         await sendVerification(user);
       } else if (shouldNotify(email)) {
         await mailer.sendMail(mailer.alreadyRegisteredEmail(email, `${APP_URL}/login`));
       }
-    } catch (err) {
-      // The account exists. The person can ask for another email after signing in.
-      console.error('Sending the sign up email failed:', err.message);
-    }
-    res.status(201).json(reply);
+    });
   } catch (err) {
     console.error('Signup failed:', err.message);
     res.status(500).json({ error: 'Could not create the account' });
@@ -447,15 +451,12 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
 
     const { rows } = await db.query(`select ${USER_COLUMNS} from users where lower(email) = $1`, [email]);
     const user = rows[0];
-    if (user && (await cooldownLeft(user.id, 'reset')) === 0) {
-      const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
-      try {
-        await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
-      } catch (err) {
-        console.error('Sending the reset email failed:', err.message);
-      }
-    }
     res.json(reply);
+    afterReply('Sending the reset email', async () => {
+      if (!user || (await cooldownLeft(user.id, 'reset')) > 0) return;
+      const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
+      await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
+    });
   } catch (err) {
     console.error('Forgot password failed:', err.message);
     res.status(500).json({ error: 'Could not send the email' });

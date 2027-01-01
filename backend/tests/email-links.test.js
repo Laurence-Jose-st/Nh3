@@ -146,16 +146,25 @@ test('forgot password gives the same reply for a known and an unknown address', 
   assert.equal(app.emailsTo(user.email).length, 1, 'one email a minute');
 });
 
-test('forgot password takes as long for an unknown address as for a known one', { todo: 'finding 4' }, async () => {
-  app.gmail.delayMs = 400;
-  const time = async (email) => {
-    const start = performance.now();
-    await app.client().post('/api/auth/forgot-password', { email });
-    return performance.now() - start;
-  };
-  const known = await time((await app.createUser()).email);
-  const unknown = await time('nobody@example.com');
-  assert.ok(known - unknown < 200, `known ${Math.round(known)} ms, unknown ${Math.round(unknown)} ms`);
+// Gmail takes a moment. Waiting for it only when there is something to send would show who has an account.
+test('forgot password takes as long for an unknown address as for a known one', async () => {
+  app.gmail.delayMs = 600;
+  const user = await app.createUser();
+  const known = await app.client().post('/api/auth/forgot-password', { email: user.email });
+  const unknown = await app.client().post('/api/auth/forgot-password', { email: 'nobody@example.com' });
+  assert.ok(known.ms - unknown.ms < 300, `known ${Math.round(known.ms)} ms, unknown ${Math.round(unknown.ms)} ms`);
+  assert.equal(app.emailsTo(user.email).length, 1, 'the email is still sent');
+});
+
+test('sign up takes as long for a taken address as for a new one, also when tried twice', async () => {
+  app.gmail.delayMs = 600;
+  const user = await app.createUser();
+  const signUp = (email) => app.client().post('/api/auth/signup', { email, password: PASSWORD });
+  const results = [await signUp('brand-new@example.com'), await signUp(user.email), await signUp(user.email)];
+  const times = results.map((r) => Math.round(r.ms));
+  assert.ok(Math.max(...times) - Math.min(...times) < 300, `new, taken, taken again: ${times.join(', ')} ms`);
+  assert.ok(app.emailsTo('brand-new@example.com')[0].token, 'the verification link is still sent');
+  assert.equal(app.emailsTo(user.email).length, 1);
 });
 
 test('after signing in again, an old device cannot end the new session (reset)', async () => {
