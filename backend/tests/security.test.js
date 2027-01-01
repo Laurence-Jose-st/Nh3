@@ -20,7 +20,8 @@ const routesOf = (router, mount) =>
 const PUBLIC = ['signup', 'login', 'verify-email', 'forgot-password', 'reset-password', 'refresh', 'logout'].map((r) => `POST /api/auth/${r}`);
 
 // ---------- Access ----------
-test('without signing in, only the public auth routes answer', async () => {
+// Every route that needs an access token
+function protectedRoutes() {
   const auth = require('../auth');
   const devices = require('../devices');
   const limits = require('../limits');
@@ -32,10 +33,26 @@ test('without signing in, only the public auth routes answer', async () => {
     ...routesOf(limits.router, '/api/devices'),
   ];
   assert.ok(routes.length > 25);
-  for (const [method, url] of routes.filter((r) => !PUBLIC.includes(r.join(' ')))) {
+  return routes.filter((r) => !PUBLIC.includes(r.join(' ')));
+}
+
+test('without signing in, only the public auth routes answer', async () => {
+  for (const [method, url] of protectedRoutes()) {
     const res = await app.client().send(method, url, method === 'GET' ? undefined : {});
     assert.deepEqual([res.status, res.body.error], [401, 'Not logged in'], `${method} ${url}`);
   }
+});
+
+test('with a temporary password, only "who am I" and "change password" answer', async () => {
+  const { browser } = await app.signedIn({ role: 'admin', mustChangePassword: true });
+  const allowed = ['GET /api/auth/me', 'POST /api/auth/change-password'];
+  for (const [method, url] of protectedRoutes()) {
+    const res = await browser.send(method, url, method === 'GET' ? undefined : {});
+    const blocked = res.status === 403 && res.body.code === 'password_change_required';
+    assert.equal(blocked, !allowed.includes(`${method} ${url}`), `${method} ${url}: ${res.status}`);
+  }
+  await browser.refresh();
+  assert.equal((await browser.get('/api/admin/users')).status, 403, 'a refresh does not lift the block');
 });
 
 test('admin routes answer 403 to a normal user', async () => {
@@ -142,7 +159,7 @@ test('the database certificate is checked', { todo: 'finding 7' }, () => {
   assert.notEqual(app.poolOptions().ssl.rejectUnauthorized, false);
 });
 
-test('.env.example has no value for any password or secret', { todo: 'finding 3' }, () => {
+test('.env.example has no value for any password or secret', () => {
   const lines = fs.readFileSync(path.join(BACKEND, '.env.example'), 'utf8').split(/\r?\n/);
   const filled = lines.filter((line) => /^\w*(PASSWORD|SECRET|TOKEN|DATABASE_URL)=./.test(line)).map((line) => line.split('=')[0]);
   assert.deepEqual(filled, []);

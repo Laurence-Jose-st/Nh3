@@ -80,11 +80,21 @@ test('the temporary password can be changed, which clears the "must change" mark
   assert.equal((await browser.get('/api/devices')).status, 200);
 });
 
-test('with a temporary password the API allows nothing but changing it', { todo: 'finding 3' }, async () => {
+test('with a temporary password the API allows nothing but changing it', async () => {
   const { browser } = await app.signedIn({ role: 'admin', mustChangePassword: true });
   for (const url of ['/api/devices', '/api/admin/devices', '/api/admin/users']) {
     assert.equal((await browser.get(url)).status, 403, url);
   }
+});
+
+test('the temporary password cannot be kept by "changing" it to itself', async () => {
+  const { browser } = await app.signedIn({ mustChangePassword: true });
+  const res = await change(browser, PASSWORD, PASSWORD);
+  assert.equal(res.status, 422);
+  assert.match(res.body.error, /different from the temporary one/);
+  assert.equal((await browser.get('/api/auth/me')).body.user.mustChangePassword, true);
+  assert.equal((await browser.get('/api/devices')).status, 403, 'still blocked');
+  assert.equal((await change(browser)).status, 200, 'a different password works');
 });
 
 // ---------- Profile ----------

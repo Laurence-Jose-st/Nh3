@@ -68,6 +68,13 @@ function validPassword(password) {
   );
 }
 
+// A temporary password must really be replaced: choosing the same one again would only lift the block.
+// Answered with 422, because the website explains a 400 as a weak password or a broken link.
+const SAME_PASSWORD = { error: 'Choose a password that is different from the temporary one.' };
+async function keepsTemporaryPassword(user, newPassword) {
+  return user.must_change_password && (await bcrypt.compare(newPassword, user.password_hash));
+}
+
 // Lower case, no spaces around it. Returns '' when it is not a usable address.
 function normalizeEmail(value) {
   if (typeof value !== 'string') return '';
@@ -149,7 +156,8 @@ function shouldNotify(email) {
 
 function signAccessToken(user) {
   return jwt.sign(
-    { role: user.role, email: user.email },
+    // temp: this account still has its temporary password, so requireAuth lets it do nothing but change it
+    { role: user.role, email: user.email, ...(user.must_change_password ? { temp: true } : {}) },
     process.env.JWT_SECRET,
     {
       subject: String(user.id),
@@ -211,7 +219,8 @@ function requireCsrfHeader(req, res, next) {
 }
 
 // ---------- Middleware used by other routes ----------
-function requireAuth(req, res, next) {
+// Signed in, even with a temporary password. Only for the routes needed to replace that password.
+function requireSession(req, res, next) {
   const [scheme, token] = (req.get('authorization') || '').split(' ');
   if (scheme !== 'Bearer' || !token) {
     return res.status(401).json({ error: 'Not logged in' });
@@ -222,11 +231,21 @@ function requireAuth(req, res, next) {
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
     });
-    req.user = { id: payload.sub, role: payload.role, email: payload.email };
-    next();
+    req.user = { id: payload.sub, role: payload.role, email: payload.email, temporaryPassword: payload.temp === true };
   } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    return res.status(401).json({ error: 'Invalid or expired token' });
   }
+  next();
+}
+
+// Signed in, and not with a temporary password. Every other protected route uses this one.
+function requireAuth(req, res, next) {
+  requireSession(req, res, () => {
+    if (req.user.temporaryPassword) {
+      return res.status(403).json({ error: 'Change your temporary password first.', code: 'password_change_required' });
+    }
+    next();
+  });
 }
 
 function requireRole(...roles) {
@@ -474,13 +493,16 @@ router.post('/reset-password', authLimiter, async (req, res) => {
       return res.status(400).json({ error: `New password must be ${PASSWORD_RULE}` });
     }
     const { rows } = await db.query(
-      `select id, user_id, used_at, expires_at from email_tokens where token_hash = $1 and purpose = 'reset'`,
+      `select t.id, t.user_id, t.used_at, t.expires_at, u.must_change_password, u.password_hash
+       from email_tokens t join users u on u.id = t.user_id
+       where t.token_hash = $1 and t.purpose = 'reset'`,
       [sha256(token)]
     );
     const row = rows[0];
     if (!row || row.used_at || new Date(row.expires_at) < new Date()) {
       return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
     }
+    if (await keepsTemporaryPassword(row, newPassword)) return res.status(422).json(SAME_PASSWORD);
     const claimed = await db.query(
       'update email_tokens set used_at = now() where id = $1 and used_at is null returning id',
       [row.id]
@@ -579,7 +601,7 @@ router.post('/logout', requireCsrfHeader, async (req, res) => {
   res.status(204).end();
 });
 
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', requireSession, async (req, res) => {
   try {
     const { rows } = await db.query(
       `select ${USER_COLUMNS} from users where id = $1`,
@@ -676,7 +698,7 @@ router.post('/onboarding', requireAuth, authLimiter, async (req, res) => {
   }
 });
 
-router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
+router.post('/change-password', requireSession, authLimiter, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body || {};
     if (typeof currentPassword !== 'string' || !validPassword(newPassword)) {
@@ -691,6 +713,7 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
     if (!user || !(await bcrypt.compare(currentPassword, user.password_hash))) {
       return res.status(401).json({ error: 'Current password is incorrect' });
     }
+    if (await keepsTemporaryPassword(user, newPassword)) return res.status(422).json(SAME_PASSWORD);
 
     const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     // Read before the sessions are ended below: this device keeps the choice it made at sign in

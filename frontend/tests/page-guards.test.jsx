@@ -36,6 +36,20 @@ test.each(['/', '/login', '/profile', '/profile/setup', '/admin/devices', '/devi
   }
 );
 
+test('choosing the temporary password again explains the problem on both password pages', async () => {
+  const app = await openApp('/change-password', NEW_ADMIN);
+  for (const label of ['Current password', 'New password', 'Confirm new password']) type(label, 'Temporary-123');
+  fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+  await screen.findByText(/different from the temporary one/);
+  expect(app.path()).toBe('/change-password');
+  closeApp();
+
+  await openApp(`/reset-password?token=${'f'.repeat(64)}`, null);
+  for (const label of ['New password', 'Confirm new password']) type(label, 'Temporary-123');
+  fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+  await screen.findByText(/different from the temporary one/);
+});
+
 test('a new user with a verified email gets the profile step once, then the page they wanted', async () => {
   const app = await openApp('/devices', { profileDone: false });
   expect(app.path()).toBe('/profile/setup');

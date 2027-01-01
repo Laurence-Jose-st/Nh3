@@ -22,7 +22,7 @@ test('refuses a bad email and a password under 12 characters', async () => {
   assert.equal(await count(), 0);
 });
 
-test('refuses the example password from .env.example', { todo: 'finding 3' }, async () => {
+test('refuses the example password from .env.example', async () => {
   const example = fs.readFileSync(path.join(BACKEND, '.env.example'), 'utf8').match(/^ADMIN_PASSWORD=(.*)$/m)[1].trim();
   const result = await seed.run({ ADMIN_EMAIL: 'example@example.com', ADMIN_PASSWORD: example });
   await seed.query("delete from users where email = 'example@example.com'");
