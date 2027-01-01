@@ -7,9 +7,11 @@ let refreshPromise = null; // shared so only one refresh runs at a time
 const expiredListeners = new Set();
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  // code = a short name for some errors (for example 'password_required'), so a page can react to it
+  constructor(message, status, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -104,7 +106,7 @@ export async function api(path, options = {}) {
   const res = await sendWithRetry(path, options);
   const data = await readJson(res);
   if (!res.ok) {
-    throw new ApiError((data && data.error) || 'Something went wrong', res.status);
+    throw new ApiError((data && data.error) || 'Something went wrong', res.status, data && data.code);
   }
   return data;
 }

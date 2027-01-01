@@ -29,11 +29,67 @@ test('the verification link verifies the address, and opening it twice is fine',
   const { browser, user } = await app.signedIn({ verified: false });
   const token = await verifyToken(browser, user);
   const visitor = app.client(); // the link may be opened on another device
-  const first = await visitor.post('/api/auth/verify-email', { token });
+  const first = await visitor.post('/api/auth/verify-email', { token, password: PASSWORD });
   assert.deepEqual([first.status, first.body], [200, { ok: true }]);
   assert.equal((await browser.get('/api/auth/me')).body.user.emailVerified, true);
   const second = await visitor.post('/api/auth/verify-email', { token });
   assert.deepEqual([second.status, second.body.alreadyVerified], [200, true]);
+});
+
+test('the verification link alone is not enough: it asks for the password of the account', async () => {
+  const { browser, user } = await app.signedIn({ verified: false });
+  const token = await verifyToken(browser, user);
+  const visitor = app.client();
+  const open = (password) => visitor.post('/api/auth/verify-email', { token, password });
+  for (const [password, code] of [[undefined, 'password_required'], ['', 'password_required'], [5, 'password_required'], ['Wrong1234', 'wrong_password']]) {
+    const res = await open(password);
+    assert.deepEqual([res.status, res.body.code], [403, code], String(password));
+  }
+  assert.equal((await browser.get('/api/auth/me')).body.user.emailVerified, false);
+  assert.equal((await open(PASSWORD)).status, 200, 'wrong tries do not use up the link');
+});
+
+test('someone signed in as that account does not need the password; someone signed in as another does', async () => {
+  const { browser, user } = await app.signedIn({ verified: false });
+  const token = await verifyToken(browser, user);
+  const other = await app.signedIn();
+  const asOther = await other.browser.post('/api/auth/verify-email', { token });
+  assert.deepEqual([asOther.status, asOther.body.code], [403, 'password_required']);
+  const forged = app.client();
+  forged.token = `${browser.token.slice(0, -4)}AAAA`;
+  assert.equal((await forged.post('/api/auth/verify-email', { token })).status, 403);
+  assert.deepEqual((await browser.post('/api/auth/verify-email', { token })).body, { ok: true });
+});
+
+test('a stranger who signed up with the address of someone else does not get a verified account', async () => {
+  const email = 'victim@example.com';
+  const stranger = app.client();
+  await stranger.post('/api/auth/signup', { email, password: 'Stranger123' });
+  await stranger.login(email, { password: 'Stranger123' });
+  const owner = app.client();
+  const { token } = app.emailsTo(email).at(-1);
+  assert.equal((await owner.post('/api/auth/verify-email', { token })).status, 403, 'the owner clicks the link');
+  assert.equal((await stranger.get('/api/auth/me')).body.user.emailVerified, false);
+
+  // The owner takes the address over with "Forgot password"
+  await owner.post('/api/auth/forgot-password', { email });
+  const reset = { token: app.emailsTo(email).at(-1).token, newPassword: NEW_PASSWORD };
+  assert.equal((await owner.post('/api/auth/reset-password', reset)).status, 200);
+  assert.equal((await stranger.refresh()).status, 401);
+  assert.equal((await app.client().login(email, { password: 'Stranger123' })).status, 401);
+  assert.equal((await owner.login(email, { password: NEW_PASSWORD })).body.user.emailVerified, true);
+  const late = await app.client().post('/api/auth/verify-email', { token });
+  assert.equal(late.body.alreadyVerified, true, 'the old link has nothing left to do');
+});
+
+test('guessing the password on a verification link is stopped after 20 tries', async () => {
+  const { browser, user } = await app.signedIn({ verified: false });
+  const token = await verifyToken(browser, user);
+  const visitor = app.client();
+  for (let i = 0; i < 20; i += 1) {
+    assert.equal((await visitor.post('/api/auth/verify-email', { token, password: 'Wrong1234' })).status, 403);
+  }
+  assert.equal((await visitor.post('/api/auth/verify-email', { token, password: PASSWORD })).status, 429);
 });
 
 test('only the hash of a link token is stored', async () => {
@@ -251,7 +307,7 @@ for (const [name, url, verified] of [
     const open = (token) =>
       verified
         ? app.client().post('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD })
-        : app.client().post('/api/auth/verify-email', { token });
+        : app.client().post('/api/auth/verify-email', { token, password: PASSWORD });
     assert.equal((await open(older)).status, 400);
     assert.equal((await open(lastMail(user).token)).status, 200);
   });

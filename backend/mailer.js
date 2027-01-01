@@ -136,7 +136,7 @@ function verifyEmail(to, link) {
     subject: `Verify your email for ${APP_NAME}`,
     ...layout({
       heading: 'Verify your email',
-      intro: `Welcome to ${APP_NAME}. Confirm that this is your email address to finish setting up your account. The link works for 24 hours.`,
+      intro: `Welcome to ${APP_NAME}. Confirm that this is your email address to finish setting up your account. The link works for 24 hours, and the page may ask for the password you chose.`,
       buttonLabel: 'Verify email',
       link,
       outro: `If you did not create an account, you can ignore this email. ${APP_NAME} will never ask for your password by email.`,
