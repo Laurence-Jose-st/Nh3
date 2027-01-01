@@ -97,11 +97,13 @@ function publicUser(row) {
     profileDone: Boolean(row.profile_done_at),
     // true when the person hid the Getting started checklist
     onboardingHidden: Boolean(row.onboarding_hidden_at),
+    // when the account was created (shown as "Date joined" on the Profile page)
+    createdAt: row.created_at || null,
   };
 }
 
 const USER_COLUMNS =
-  'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at, onboarding_hidden_at';
+  'id, email, email_verified_at, role, must_change_password, display_name, time_zone, avatar, profile_done_at, onboarding_hidden_at, created_at';
 
 // ---------- Links sent by email ----------
 // The token is random and shown only inside the email. Only its hash is stored, and each token works once.
@@ -679,9 +681,9 @@ adminRouter.use(requireAuth, requireRole('admin'));
 adminRouter.get('/users', async (req, res) => {
   try {
     const { rows } = await db.query(
-      `select ${USER_COLUMNS}, created_at from users order by id`
+      `select ${USER_COLUMNS} from users order by id`
     );
-    res.json(rows.map((r) => ({ ...publicUser(r), createdAt: r.created_at })));
+    res.json(rows.map((r) => publicUser(r)));
   } catch (err) {
     console.error('GET /admin/users failed:', err.message);
     res.status(500).json({ error: 'Could not load users' });
