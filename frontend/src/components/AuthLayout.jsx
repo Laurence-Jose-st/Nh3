@@ -21,7 +21,7 @@ export default function AuthLayout({ title, subtitle, children, footer, homeTo =
         </Link>
       </header>
 
-      <main className="flex flex-1 items-start justify-center px-5 pb-10 pt-16 sm:pt-24">
+      <main className="flex flex-1 items-start justify-center px-5 pb-10 pt-16 sm:pt-12">
         <div className="w-full max-w-[463px] rounded-[20px] border border-line bg-white p-5 sm:p-8">
           <h1 className="font-display text-[28px] font-semibold leading-tight text-ink sm:text-[32px]">{title}</h1>
           {subtitle && <p className="mt-3 text-[15px] leading-[1.45] text-muted">{subtitle}</p>}
