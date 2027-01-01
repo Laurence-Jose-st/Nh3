@@ -60,6 +60,7 @@ Backend --HTTPS--> Gmail API --> emails with a link (confirm an address, reset a
 ```
 amonha/
 ├── .agents/        Instructions for the Devin coding agent
+├── .github/        GitHub Actions: runs the tests on every pull request
 ├── backend/        Express API, MQTT subscriber, database schema (schema.sql), admin seed script, tests
 ├── frontend/       React + Vite + Tailwind website, tests
 ├── simulator/      Script that publishes fake sensor readings
@@ -146,6 +147,8 @@ npx vitest run
 
 The tests need no settings and no internet: the database, the broker and Gmail are replaced by pretend ones, and `backend/.env` is never read. `docs/security-checklist.md` lists what they cover, and what has to be checked by hand or at deployment.
 
+GitHub Actions runs these tests, the code style check and the build on every pull request (`.github/workflows/tests.yml`).
+
 ## Design
 
 The screens are designed in Figma and built mobile first. The colours, fonts and spacing live in one place, `frontend/src/index.css`, so a change there updates every page. The blue, yellow and white come from the logo.
@@ -154,9 +157,9 @@ Wireframes: https://www.figma.com/design/Z9tqaFUHmnddpQGfG7fUgo/Sample-Nh3-Websi
 
 ## Project status
 
-Done: simulator, MQTT subscriber, storage, accounts with email verification and password reset, roles, profile and welcome tour, device linking with setup checks, dashboard, history with chart and CSV export, limits and alerts, tests and security checklist.
+Done: simulator, MQTT subscriber, storage, accounts with email verification and password reset, roles, profile and welcome tour, device linking with setup checks, dashboard, history with chart and CSV export, limits and alerts, tests and security checklist, tests on every pull request.
 
-Next: checking that the displayed values are correct, running the tests on every pull request, connecting the real device, and deployment.
+Next: checking that the displayed values are correct, connecting the real device, and deployment.
 
 Work is planned with GitHub issues and milestones. Each story or issue gets its own branch and pull request.
 
