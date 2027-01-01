@@ -67,7 +67,7 @@ export default function ChangePassword() {
 
   if (done) {
     return (
-      <AuthLayout homeTo="/dashboard" title="Change password" largeTitle>
+      <AuthLayout homeTo="/dashboard" title="Change password">
         <div className="space-y-4">
           <Message type="success">Password updated successfully.</Message>
           <Link to={backTo} className={authButton}>
@@ -83,7 +83,6 @@ export default function ChangePassword() {
       homeTo="/dashboard"
       title="Change password"
       subtitle="Update the password you use to sign in."
-      largeTitle
       footer={
         firstSignIn ? null : (
           <Link to="/profile" className={authLinkBlock}>
