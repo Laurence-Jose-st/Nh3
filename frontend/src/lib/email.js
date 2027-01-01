@@ -11,3 +11,17 @@ export function emailProblem(value) {
   if (email.length > 254 || !EMAIL_RE.test(email)) return EMAIL_HINT;
   return '';
 }
+
+// "la••••••07@gmail.com": hides most of the name part so a screenshot or a shared screen does not give the
+// address away. The number of dots is fixed, so it does not show how long the name is.
+export function maskEmail(value) {
+  const email = String(value || '');
+  const at = email.lastIndexOf('@');
+  if (at < 1) return email;
+  const name = email.slice(0, at);
+  const domain = email.slice(at);
+  const dots = '••••••';
+  if (name.length <= 2) return `${name[0]}${dots}${domain}`;
+  if (name.length <= 5) return `${name.slice(0, 1)}${dots}${name.slice(-1)}${domain}`;
+  return `${name.slice(0, 2)}${dots}${name.slice(-2)}${domain}`;
+}

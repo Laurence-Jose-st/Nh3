@@ -5,6 +5,7 @@ import BrandMark from './BrandMark';
 import DeviceSelect from './DeviceSelect';
 import Icon from './Icon';
 import SignOutDialog from './SignOutDialog';
+import { maskEmail } from '../lib/email';
 import VerifyBanner from './VerifyBanner';
 import { APP_NAME } from '../config';
 import { useAuth } from '../auth/useAuth';
@@ -94,7 +95,7 @@ function SidebarContent({ devices, selectedCode, onSelectDevice, onNavigate }) {
         >
           <Avatar avatar={user.avatar} size="h-9 w-9" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-ink" title={user.displayName ? undefined : user.email}>{user.displayName || user.email}</span>{' '}
+            <span className="block truncate text-sm font-semibold text-ink">{user.displayName || maskEmail(user.email)}</span>{' '}
             <span className="block text-xs text-muted">Profile</span>
           </span>
           <Icon name="chevron" className="h-4 w-4 shrink-0 -rotate-90 text-muted" />

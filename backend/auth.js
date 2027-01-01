@@ -417,6 +417,40 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
   }
 });
 
+// A signed-in person with a verified email asks for the reset link without typing the address again.
+// The link opens the normal Reset password page. Not for the forced first-sign-in change (that one asks for
+// the temporary password) and not for an unverified address (the link could go to the wrong mailbox).
+router.post('/password-link', requireAuth, authLimiter, async (req, res) => {
+  try {
+    const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user.id]);
+    const user = rows[0];
+    if (!user) return res.status(401).json({ error: 'Account no longer exists' });
+    if (!user.email_verified_at) {
+      return res.status(400).json({ error: 'Verify your email first, then you can get the link here.' });
+    }
+    if (user.must_change_password) {
+      return res.status(400).json({ error: 'Change your temporary password with the form on this page.' });
+    }
+    const wait = await cooldownLeft(user.id, 'reset');
+    if (wait > 0) {
+      return res
+        .status(429)
+        .json({ error: `Please wait ${wait} seconds before asking for another email.`, retryAfterSeconds: wait });
+    }
+    const token = await createEmailToken(user.id, 'reset', RESET_HOURS);
+    try {
+      await mailer.sendMail(mailer.resetEmail(user.email, `${APP_URL}/reset-password?token=${token}`));
+    } catch (err) {
+      console.error('Sending the password link failed:', err.message);
+      return res.status(502).json({ error: 'We could not send the email. Please try again later.' });
+    }
+    res.json({ ok: true, retryAfterSeconds: RESEND_COOLDOWN_SECONDS });
+  } catch (err) {
+    console.error('Password link failed:', err.message);
+    res.status(500).json({ error: 'Could not send the email' });
+  }
+});
+
 router.post('/reset-password', authLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body || {};
