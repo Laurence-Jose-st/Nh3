@@ -81,8 +81,9 @@ export async function openApp(path, fields, changes = {}) {
     ...changes,
   };
   vi.stubGlobal('fetch', async (url, { method = 'GET', body, headers = {} } = {}) => {
-    const key = `${method} ${new URL(url).pathname}`;
-    calls.push({ key, body: body && JSON.parse(body) });
+    const { pathname, searchParams } = new URL(url);
+    const key = `${method} ${pathname}`;
+    calls.push({ key, body: body && JSON.parse(body), query: Object.fromEntries(searchParams) });
     if (!replies[key]) throw new Error(`The pretend backend has no reply for ${key}`);
     const [status, data] = await replies[key](
       calls.at(-1).body,
