@@ -193,9 +193,9 @@ async function currentSessionRemembered(req) {
   return rows[0] ? rows[0].remember : false;
 }
 
+// Ending a session on purpose sets its expiry to 1970, as a mark. Without it, a device or tab that comes back
+// later with its old token would look like a thief, and that would end the user's other sessions too.
 // Ends every session of a user (the password changed, or a stolen token was used).
-// The expiry is set to 1970 as a mark that these tokens were ended on purpose. Without it, a device that comes
-// back later with its old token would look like a thief, and that would end the user's new session too.
 async function endAllSessions(userId) {
   await db.query(
     `update refresh_tokens set revoked_at = coalesce(revoked_at, now()), expires_at = to_timestamp(0)
@@ -527,57 +527,61 @@ router.post('/reset-password', authLimiter, async (req, res) => {
   }
 });
 
+// The saved session of a refresh token. just_used is worked out by the database, whose clock set revoked_at.
+async function findSession(token) {
+  const { rows } = await db.query(
+    `select id, user_id, expires_at, revoked_at, remember, revoked_at > now() - interval '10 seconds' as just_used
+     from refresh_tokens where token_hash = $1`,
+    [sha256(token)]
+  );
+  return rows[0];
+}
+
 // Called by the website when it loads, and when the access token expires.
 router.post('/refresh', requireCsrfHeader, async (req, res) => {
+  const refuse = () => {
+    clearRefreshCookie(res);
+    res.status(401).json({ error: 'Session expired. Please log in again.' });
+  };
   try {
     const token = req.cookies && req.cookies[COOKIE_NAME];
     if (!token) return res.status(401).json({ error: 'Not logged in' });
 
-    const { rows } = await db.query(
-      'select id, user_id, expires_at, revoked_at, remember from refresh_tokens where token_hash = $1',
-      [sha256(token)]
-    );
-    const row = rows[0];
-    if (!row) {
-      clearRefreshCookie(res);
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
-    }
-
-    if (row.revoked_at) {
-      // An already-used token is presented again. If it was just rotated (two tabs refreshing
-      // at once) or its session was ended on purpose, only refuse it. Otherwise assume theft and end every
-      // session of this user.
-      const justRotated = Date.now() - new Date(row.revoked_at).getTime() < 10000;
-      if (!justRotated && !endedOnPurpose(row)) await endAllSessions(row.user_id);
-      clearRefreshCookie(res);
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
-    }
-
-    if (new Date(row.expires_at) < new Date()) {
-      clearRefreshCookie(res);
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
-    }
+    let session = await findSession(token);
+    if (!session) return refuse();
 
     // Rotate: revoke the old token, then issue a new one
-    const revoked = await db.query(
-      'update refresh_tokens set revoked_at = now() where id = $1 and revoked_at is null returning id',
-      [row.id]
-    );
-    if (revoked.rowCount === 0) {
-      return res.status(401).json({ error: 'Session expired. Please log in again.' });
+    let rotated = false;
+    if (!session.revoked_at) {
+      if (new Date(session.expires_at) < new Date()) return refuse();
+      const revoked = await db.query(
+        'update refresh_tokens set revoked_at = now() where id = $1 and revoked_at is null returning id',
+        [session.id]
+      );
+      rotated = revoked.rowCount > 0;
+      if (!rotated) session = await findSession(token); // another request got there first: see what it did
+      if (!session) return refuse();
     }
 
-    const userResult = await db.query(
-      `select ${USER_COLUMNS} from users where id = $1`,
-      [row.user_id]
-    );
-    const user = userResult.rows[0];
+    // The token was already used. Tabs share one cookie, so when it was used a moment ago this is another tab:
+    // it gets an access token, but no new cookie, because the first tab's cookie is the one to keep.
+    // Later than that, assume the token was stolen and end every session of this user.
+    if (!rotated) {
+      if (endedOnPurpose(session)) return refuse();
+      if (!session.just_used) {
+        await endAllSessions(session.user_id);
+        return refuse();
+      }
+    }
+
+    const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = $1`, [session.user_id]);
+    const user = rows[0];
     if (!user) {
       clearRefreshCookie(res);
       return res.status(401).json({ error: 'Account no longer exists' });
     }
 
-    await issueRefreshToken(res, user.id, row.remember);
+    if (rotated) await issueRefreshToken(res, user.id, session.remember);
     res.json({ accessToken: signAccessToken(user), user: publicUser(user) });
   } catch (err) {
     console.error('Refresh failed:', err.message);
@@ -590,7 +594,9 @@ router.post('/logout', requireCsrfHeader, async (req, res) => {
     const token = req.cookies && req.cookies[COOKIE_NAME];
     if (token) {
       await db.query(
-        'update refresh_tokens set revoked_at = now() where token_hash = $1 and revoked_at is null',
+        // ended on purpose (see endAllSessions), so another tab cannot use the token a moment later
+        `update refresh_tokens set revoked_at = now(), expires_at = to_timestamp(0)
+         where token_hash = $1 and revoked_at is null`,
         [sha256(token)]
       );
     }
