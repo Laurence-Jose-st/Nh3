@@ -104,6 +104,34 @@ test('a silent device or one with a missing sensor is not linked; a late one is,
   assert.deepEqual([late.linked, late.checks[1].status], [true, 'warning']);
 });
 
+test('a sensor that went silent does not count as reporting', async () => {
+  const { browser } = await app.signedIn();
+  const readings = { temp: 28, ammonia: 0.1, humidity: 60 };
+  await app.createDevice('NH3-STUCK', { readings });
+  await app.addReading('NH3-STUCK', { ph: 7 }, 2 * 24 * 60 * 60);
+  await app.addReading('NH3-STUCK', { chlorine: 0.5 }, 110);
+  const stuck = (await claim(browser, 'NH3-STUCK')).body;
+  assert.deepEqual([stuck.linked, stuck.checks.map((c) => c.status)], [false, ['pass', 'pass', 'fail']]);
+  assert.equal(stuck.checks[2].message, 'No new data from: ph.');
+
+  await app.addReading('NH3-STUCK', { ph: 7.1 });
+  const repaired = (await claim(browser, 'NH3-STUCK')).body;
+  assert.equal(repaired.linked, true);
+  assert.match(repaired.checks[2].message, /^All expected sensors are reporting/);
+
+  // Of a device that is offline, the data from just before it went offline counts
+  await app.createDevice('NH3-WASLATE', { readings, ageSeconds: 600 });
+  await app.addReading('NH3-WASLATE', { ph: 7 }, 700);
+  await app.addReading('NH3-WASLATE', { chlorine: 0.5 }, 730);
+  assert.equal((await claim(browser, 'NH3-WASLATE')).body.checks[2].message, 'No new data from: chlorine.');
+  await app.query("delete from readings where device_code = 'NH3-WASLATE' and sensor_type = 'humidity'");
+  assert.equal((await claim(browser, 'NH3-WASLATE')).body.checks[2].message, 'Missing sensors: humidity. No new data from: chlorine.');
+  await app.addReading('NH3-WASLATE', { humidity: 60, chlorine: 0.5 }, 600);
+  const late = (await claim(browser, 'NH3-WASLATE')).body;
+  assert.deepEqual([late.linked, late.checks.map((c) => c.status)], [true, ['pass', 'warning', 'pass']]);
+  assert.match(late.checks[2].message, /^All expected sensors were in its last data/);
+});
+
 test('"check" never links, and a code that cannot be right is refused', async () => {
   const { browser } = await app.signedIn();
   await app.createDevice('NH3-CHECK');
