@@ -185,6 +185,18 @@ async function currentSessionRemembered(req) {
   return rows[0] ? rows[0].remember : false;
 }
 
+// Ends every session of a user (the password changed, or a stolen token was used).
+// The expiry is set to 1970 as a mark that these tokens were ended on purpose. Without it, a device that comes
+// back later with its old token would look like a thief, and that would end the user's new session too.
+async function endAllSessions(userId) {
+  await db.query(
+    `update refresh_tokens set revoked_at = coalesce(revoked_at, now()), expires_at = to_timestamp(0)
+     where user_id = $1`,
+    [userId]
+  );
+}
+const endedOnPurpose = (row) => new Date(row.expires_at).getTime() === 0;
+
 function clearRefreshCookie(res) {
   res.clearCookie(COOKIE_NAME, clearCookieOptions);
 }
@@ -485,9 +497,7 @@ router.post('/reset-password', authLimiter, async (req, res) => {
       [newHash, row.user_id]
     );
     // Every device is signed out; the person signs in with the new password.
-    await db.query('update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null', [
-      row.user_id,
-    ]);
+    await endAllSessions(row.user_id);
     res.json({ ok: true });
   } catch (err) {
     console.error('Reset password failed:', err.message);
@@ -513,14 +523,10 @@ router.post('/refresh', requireCsrfHeader, async (req, res) => {
 
     if (row.revoked_at) {
       // An already-used token is presented again. If it was just rotated (two tabs refreshing
-      // at once) ignore it; otherwise assume theft and end every session for this user.
+      // at once) or its session was ended on purpose, only refuse it. Otherwise assume theft and end every
+      // session of this user.
       const justRotated = Date.now() - new Date(row.revoked_at).getTime() < 10000;
-      if (!justRotated) {
-        await db.query(
-          'update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null',
-          [row.user_id]
-        );
-      }
+      if (!justRotated && !endedOnPurpose(row)) await endAllSessions(row.user_id);
       clearRefreshCookie(res);
       return res.status(401).json({ error: 'Session expired. Please log in again.' });
     }
@@ -694,10 +700,7 @@ router.post('/change-password', requireAuth, authLimiter, async (req, res) => {
       [newHash, user.id]
     );
     // End every session so the new password must be used to log in again
-    await db.query(
-      'update refresh_tokens set revoked_at = now() where user_id = $1 and revoked_at is null',
-      [user.id]
-    );
+    await endAllSessions(user.id);
     // This device stays signed in: it gets a fresh session. Every other device must log in again.
     await issueRefreshToken(res, user.id, remember);
     const updated = { ...user, must_change_password: false };

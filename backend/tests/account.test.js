@@ -23,13 +23,24 @@ test('changing the password keeps this device signed in and signs out the others
   assert.equal((await app.client().login(user.email, { password: NEW_PASSWORD })).status, 200);
 });
 
-test('this device stays signed in even after another device uses its old session', { todo: 'finding 1' }, async () => {
+test('this device stays signed in even after another device uses its old session', async () => {
   const { browser: laptop, user } = await app.signedIn();
   const phone = app.client();
   await phone.login(user.email);
   await change(laptop);
   await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
   assert.equal((await phone.refresh()).status, 401);
+  assert.equal((await laptop.refresh()).status, 200, 'the laptop must stay signed in');
+});
+
+test('a token stolen before the password change cannot end the new session either', async () => {
+  const { browser: laptop, user } = await app.signedIn();
+  const thief = app.client();
+  thief.cookie = laptop.cookie;
+  await laptop.refresh(); // the stolen token is now an already used one
+  await change(laptop);
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
+  assert.equal((await thief.refresh()).status, 401);
   assert.equal((await laptop.refresh()).status, 200, 'the laptop must stay signed in');
 });
 
