@@ -309,6 +309,22 @@ test('history groups sensors by time, newest first, with the worst status, a fil
   }
 });
 
+test('the status in History is right exactly on a boundary', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-EDGE', { owner: user, readings: false });
+  await browser.put('/api/devices/NH3-EDGE/limits/temp', { min: 24, max: 30 });
+  // The same values are in frontend/tests/status.test.jsx, for the Dashboard
+  const expected = {
+    30.6: 'warning', 30.61: 'critical', 23.4: 'warning', 23.39: 'critical',
+    29.4: 'warning', 29.39: 'normal', 24.6: 'warning', 24.61: 'normal', 30: 'warning', 24: 'warning', 27: 'normal',
+  };
+  for (const [i, temp] of Object.keys(expected).entries()) {
+    await app.publish('NH3-EDGE', { temp: Number(temp), timestamp: fromNow(-i * 1000) });
+  }
+  const { rows } = (await browser.get('/api/devices/NH3-EDGE/history?pageSize=50')).body;
+  assert.deepEqual(Object.fromEntries(rows.map((row) => [row.values.temp, row.status])), expected);
+});
+
 test('the CSV export holds the readings and cannot run a formula in a spreadsheet', async () => {
   const { browser, user } = await app.signedIn();
   await app.createDevice('NH3-CSV', { owner: user, readings: { temp: 21.5, '=HYPERLINK("x")': 1 } });
