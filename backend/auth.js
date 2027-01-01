@@ -277,18 +277,32 @@ async function requireVerified(req, res, next) {
 }
 
 // ---------- Rate limits ----------
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many attempts. Please try again later.' },
-});
+// Each kind of action has its own counter, so one (saving the profile) never uses up another (signing in).
+// Before sign-in the counter is per network address. perUser counts per account instead (it must come after
+// requireAuth), so people on the same network do not share it and changing address does not reset it.
+function limiter(limit, { perUser = false, ...options } = {}) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many attempts. Please try again later.' },
+    ...(perUser ? { keyGenerator: (req) => `user:${req.user.id}` } : {}),
+    ...options,
+  });
+}
+const signUpLimiter = limiter(20);
+const signInLimiter = limiter(20, { skipSuccessfulRequests: true }); // only failed tries count
+const forgotLimiter = limiter(20);
+const linkLimiter = limiter(20); // using a link from an email
+const myEmailLimiter = limiter(20, { perUser: true }); // asking for an email while signed in
+const passwordLimiter = limiter(20, { perUser: true });
+const profileLimiter = limiter(60, { perUser: true });
 
 // ---------- Routes (mounted at /api/auth) ----------
 const router = express.Router();
 
-router.post('/signup', authLimiter, async (req, res) => {
+router.post('/signup', signUpLimiter, async (req, res) => {
   try {
     const { email: rawEmail, password } = req.body || {};
     const email = normalizeEmail(rawEmail);
@@ -333,7 +347,7 @@ router.post('/signup', authLimiter, async (req, res) => {
   }
 });
 
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', signInLimiter, async (req, res) => {
   try {
     const { email: rawEmail, password, remember } = req.body || {};
     const email = normalizeEmail(rawEmail);
@@ -363,7 +377,7 @@ router.post('/login', authLimiter, async (req, res) => {
 
 // The page opened from the verification email sends the token here.
 // It is a POST, not a link that does the work when opened, so mail scanners that open links cannot use it up.
-router.post('/verify-email', authLimiter, async (req, res) => {
+router.post('/verify-email', linkLimiter, async (req, res) => {
   try {
     const token = (req.body || {}).token;
     if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
@@ -397,7 +411,7 @@ router.post('/verify-email', authLimiter, async (req, res) => {
   }
 });
 
-router.post('/resend-verification', requireAuth, authLimiter, async (req, res) => {
+router.post('/resend-verification', requireAuth, myEmailLimiter, async (req, res) => {
   try {
     const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user.id]);
     const user = rows[0];
@@ -425,7 +439,7 @@ router.post('/resend-verification', requireAuth, authLimiter, async (req, res) =
 });
 
 // Always answers the same way, whether or not the address has an account.
-router.post('/forgot-password', authLimiter, async (req, res) => {
+router.post('/forgot-password', forgotLimiter, async (req, res) => {
   const reply = { ok: true, message: 'If that email has an account, we sent a link to reset the password.' };
   try {
     const email = normalizeEmail((req.body || {}).email);
@@ -451,7 +465,7 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
 // A signed-in person with a verified email asks for the reset link without typing the address again.
 // The link opens the normal Reset password page. Not for the forced first-sign-in change (that one asks for
 // the temporary password) and not for an unverified address (the link could go to the wrong mailbox).
-router.post('/password-link', requireAuth, authLimiter, async (req, res) => {
+router.post('/password-link', requireAuth, myEmailLimiter, async (req, res) => {
   try {
     const { rows } = await db.query(`select ${USER_COLUMNS} from users where id = $1`, [req.user.id]);
     const user = rows[0];
@@ -482,7 +496,7 @@ router.post('/password-link', requireAuth, authLimiter, async (req, res) => {
   }
 });
 
-router.post('/reset-password', authLimiter, async (req, res) => {
+router.post('/reset-password', linkLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body || {};
     if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
@@ -636,7 +650,7 @@ function validTimeZone(value) {
 
 // Saves the profile, or skips the one-time profile step ({ skip: true }). Either way the step counts as done.
 // Only the fields that are sent change. An empty display name or time zone clears it.
-router.post('/profile', requireAuth, authLimiter, async (req, res) => {
+router.post('/profile', requireAuth, profileLimiter, async (req, res) => {
   try {
     const body = req.body || {};
     const sets = ['profile_done_at = coalesce(profile_done_at, now())'];
@@ -688,7 +702,7 @@ router.post('/profile', requireAuth, authLimiter, async (req, res) => {
 });
 
 // Hides ({ hidden: true }) or shows again ({ hidden: false }) the Getting started checklist
-router.post('/onboarding', requireAuth, authLimiter, async (req, res) => {
+router.post('/onboarding', requireAuth, profileLimiter, async (req, res) => {
   try {
     const hidden = (req.body || {}).hidden;
     if (typeof hidden !== 'boolean') return res.status(400).json({ error: 'Send hidden as true or false' });
@@ -704,7 +718,7 @@ router.post('/onboarding', requireAuth, authLimiter, async (req, res) => {
   }
 });
 
-router.post('/change-password', requireSession, authLimiter, async (req, res) => {
+router.post('/change-password', requireSession, passwordLimiter, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body || {};
     if (typeof currentPassword !== 'string' || !validPassword(newPassword)) {
