@@ -72,16 +72,14 @@ export default function AuthProvider({ children }) {
     return data.user;
   }, []);
 
+  // Throws when the backend did not answer. Only the backend can remove the sign-in cookie, so the person is then
+  // still signed in, and the page must not look signed out.
   const logout = useCallback(async () => {
-    try {
-      await api('/api/auth/logout', {
-        method: 'POST',
-        auth: false,
-        headers: { 'X-Requested-With': 'fetch' },
-      });
-    } catch {
-      // even if the request fails, clear the session on this device
-    }
+    await api('/api/auth/logout', {
+      method: 'POST',
+      auth: false,
+      headers: { 'X-Requested-With': 'fetch' },
+    });
     setAccessToken(null);
     setUser(null);
   }, []);
