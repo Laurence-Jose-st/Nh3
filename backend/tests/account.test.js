@@ -86,7 +86,7 @@ test('a failed change does not cancel the reset link, and a change does not canc
   const again = app.client();
   await again.login(user.email, { password: 'Another123' });
   assert.equal((await change(again, 'Another123')).status, 200);
-  assert.deepEqual((await app.client().post('/api/auth/verify-email', { token: verify })).body, { ok: true });
+  assert.deepEqual((await app.client().post('/api/auth/verify-email', { token: verify, password: NEW_PASSWORD })).body, { ok: true });
 });
 
 // ---------- Temporary password ----------

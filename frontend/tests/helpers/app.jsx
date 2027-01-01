@@ -14,6 +14,10 @@ const USER = {
 // What the backend answers when the temporary password is chosen again
 const SAME_PASSWORD = [422, { error: 'Choose a password that is different from the temporary one.' }];
 
+// The one verification link that works, and the password of its account
+export const VERIFY_TOKEN = 'a'.repeat(64);
+export const PASSWORD = 'Passw0rd1';
+
 // Opens path as the given user (only the fields that differ from USER), or as a visitor with null.
 // Returns { visited, path(), calls }: the addresses the app went through, the current one, and the API calls.
 export async function openApp(path, fields) {
@@ -31,15 +35,23 @@ export async function openApp(path, fields) {
       user = { ...user, profileDone: true };
       return [200, { user }];
     },
+    'POST /api/auth/verify-email': ({ token, password }, signedIn) => {
+      if (token !== VERIFY_TOKEN) return [400, { error: 'This link has expired.' }];
+      if (!signedIn && !password) return [403, { error: 'Enter your password.', code: 'password_required' }];
+      if (!signedIn && password !== PASSWORD) return [403, { error: 'Wrong password.', code: 'wrong_password' }];
+      user = user && { ...user, emailVerified: true };
+      return [200, { ok: true }];
+    },
+    'GET /api/auth/me': () => [200, { user }],
     'POST /api/auth/resend-verification': () => [200, { ok: true, retryAfterSeconds: 60 }],
     'GET /api/devices': () => [200, []],
     'GET /api/admin/devices': () => [200, []],
   };
-  vi.stubGlobal('fetch', async (url, { method = 'GET', body } = {}) => {
+  vi.stubGlobal('fetch', async (url, { method = 'GET', body, headers = {} } = {}) => {
     const key = `${method} ${new URL(url).pathname}`;
     calls.push({ key, body: body && JSON.parse(body) });
     if (!replies[key]) throw new Error(`The pretend backend has no reply for ${key}`);
-    const [status, data] = replies[key](calls.at(-1).body);
+    const [status, data] = replies[key](calls.at(-1).body, Boolean(headers.Authorization));
     return Response.json(data, { status });
   });
 

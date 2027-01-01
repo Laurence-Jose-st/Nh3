@@ -238,18 +238,32 @@ function requireCsrfHeader(req, res, next) {
 }
 
 // ---------- Middleware used by other routes ----------
+// The contents of the access token sent with this request. null = none was sent; throws when it is not valid.
+function readAccessToken(req) {
+  const [scheme, token] = (req.get('authorization') || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return null;
+  return jwt.verify(token, process.env.JWT_SECRET, {
+    algorithms: [JWT_ALGORITHM],
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+}
+
+// For public routes: whether the request comes from someone signed in as this user
+function isSignedInAs(req, userId) {
+  try {
+    const payload = readAccessToken(req);
+    return payload !== null && payload.sub === String(userId);
+  } catch {
+    return false;
+  }
+}
+
 // Signed in, even with a temporary password. Only for the routes needed to replace that password.
 function requireSession(req, res, next) {
-  const [scheme, token] = (req.get('authorization') || '').split(' ');
-  if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ error: 'Not logged in' });
-  }
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET, {
-      algorithms: [JWT_ALGORITHM],
-      issuer: JWT_ISSUER,
-      audience: JWT_AUDIENCE,
-    });
+    const payload = readAccessToken(req);
+    if (!payload) return res.status(401).json({ error: 'Not logged in' });
     req.user = { id: payload.sub, role: payload.role, email: payload.email, temporaryPassword: payload.temp === true };
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
@@ -394,24 +408,34 @@ router.post('/login', signInLimiter, async (req, res) => {
 
 // The page opened from the verification email sends the token here.
 // It is a POST, not a link that does the work when opened, so mail scanners that open links cannot use it up.
+// The link shows that the person reads the mailbox, not that they made the account: anyone can sign up with someone
+// else's address. So it also takes the password of the account, or being signed in to it.
 router.post('/verify-email', linkLimiter, async (req, res) => {
   try {
-    const token = (req.body || {}).token;
+    const { token, password } = req.body || {};
     if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) {
       return res.status(400).json({ error: 'This link is not valid.' });
     }
     const { rows } = await db.query(
-      `select t.id, t.user_id, t.used_at, t.expires_at, u.email_verified_at
+      `select t.id, t.user_id, t.used_at, t.expires_at, u.email_verified_at, u.password_hash
        from email_tokens t join users u on u.id = t.user_id
        where t.token_hash = $1 and t.purpose = 'verify'`,
       [sha256(token)]
     );
     const row = rows[0];
     if (!row) return res.status(400).json({ error: 'This link is not valid.' });
-    // Opened twice (for example a double click): the address is already confirmed, so say so.
-    if (row.used_at && row.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
+    // Opened twice (for example a double click), or verified in another way: say so.
+    if (row.email_verified_at) return res.json({ ok: true, alreadyVerified: true });
     if (row.used_at || new Date(row.expires_at) < new Date()) {
       return res.status(400).json({ error: 'This link has expired.' });
+    }
+    if (!isSignedInAs(req, row.user_id)) {
+      if (typeof password !== 'string' || !password) {
+        return res.status(403).json({ error: 'Enter the password of this account.', code: 'password_required' });
+      }
+      if (!(await bcrypt.compare(password, row.password_hash))) {
+        return res.status(403).json({ error: 'The password is incorrect.', code: 'wrong_password' });
+      }
     }
     const claimed = await db.query(
       'update email_tokens set used_at = now() where id = $1 and used_at is null returning id',
