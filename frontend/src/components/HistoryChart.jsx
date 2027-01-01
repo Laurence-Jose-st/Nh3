@@ -3,22 +3,22 @@ import Message from './Message';
 import { ChartSkeleton } from './Skeleton';
 import SeriesChart from './LazySeriesChart';
 import { useRangeSeries } from '../hooks/useRangeSeries';
+import { chartRange } from '../lib/dates';
 import { sensorInfo } from '../lib/sensors';
 
 const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' });
 const year = (value) => value.slice(0, 4);
 
-// "Jun 6 – Jun 12, 2026", or "Jun 6, 2026" for one day, or "Up to Jun 12, 2026" without a start
+// "Jun 6 – Jun 12, 2026", or "Jun 6, 2026" for one day, or "Since Jun 6, 2026" without an end
 function rangeText(from, to) {
-  if (!from && !to) return 'Last 7 days';
-  if (from && to && from === to) return `${day(from)}, ${year(from)}`;
-  if (from && to) return `${day(from)} – ${day(to)}, ${year(to)}`;
-  if (from) return `Since ${day(from)}, ${year(from)}`;
-  return `Up to ${day(to)}, ${year(to)}`;
+  if (from === to) return `${day(from)}, ${year(from)}`;
+  if (to) return `${day(from)} – ${day(to)}, ${year(to)}`;
+  return `Since ${day(from)}, ${year(from)}`;
 }
 
 // Trend of one sensor over the days picked on the History page. limit = { min, max } of that sensor.
-export default function HistoryChart({ deviceCode, sensor, sensorKeys = [], onSensorChange, from, to, limit }) {
+export default function HistoryChart({ deviceCode, sensor, sensorKeys = [], onSensorChange, from: pickedFrom, to: pickedTo, limit }) {
+  const { from, to } = chartRange(pickedFrom, pickedTo);
   const { data, error, loading } = useRangeSeries(deviceCode, sensor, from, to);
   const info = sensorInfo(sensor);
   const hasData = Boolean(data) && data.points.length > 0;
@@ -33,6 +33,7 @@ export default function HistoryChart({ deviceCode, sensor, sensorKeys = [], onSe
           </h2>
           <p className="mt-1.5 text-xs text-muted">
             {rangeText(from, to)}
+            {!pickedFrom && ' (7 days, because From is empty)'}
           </p>
         </div>
         {sensorKeys.length > 1 && (

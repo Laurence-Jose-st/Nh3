@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { endOfDayISO, startOfDayISO } from '../lib/dates';
 
 // Averaged readings of one sensor between two days ("YYYY-MM-DD", in the user's time zone).
+// "to" can be empty, which means until now.
 // Loads once per change; the History page is not live.
 export function useRangeSeries(deviceCode, sensor, from, to) {
   const key = `${deviceCode}|${sensor}|${from}|${to}`;
@@ -10,9 +11,7 @@ export function useRangeSeries(deviceCode, sensor, from, to) {
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams({ sensor });
-    if (from) params.set('from', startOfDayISO(from));
-    else params.set('from', new Date(Date.now() - 7 * 86400000).toISOString());
+    const params = new URLSearchParams({ sensor, from: startOfDayISO(from) });
     if (to) params.set('to', endOfDayISO(to));
     api(`/api/devices/${encodeURIComponent(deviceCode)}/series?${params.toString()}`)
       .then((data) => {

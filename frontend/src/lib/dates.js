@@ -12,6 +12,13 @@ export function defaultRange(now = new Date()) {
   return { from: toDateInput(from), to: toDateInput(now) };
 }
 
+// The days a chart shows. It needs a start: without one, it shows the last 7 days up to "to" (or up to today).
+export function chartRange(from, to, now = new Date()) {
+  if (from) return { from, to };
+  const end = to && to < toDateInput(now) ? new Date(`${to}T12:00:00`) : now;
+  return defaultRange(end);
+}
+
 // "2026-12-21" -> ISO time of the start / end of that day in the user's time zone
 export function startOfDayISO(value) {
   const [year, month, day] = value.split('-').map(Number);
