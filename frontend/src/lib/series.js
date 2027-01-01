@@ -28,9 +28,27 @@ export function fillBuckets(series) {
       avg: point ? point.avg : null,
       min: point ? point.min : null,
       max: point ? point.max : null,
+      range: point ? [point.min, point.max] : null,
     });
   }
   return filled;
+}
+
+// The reading that went furthest past a limit: { t, value }, or null when all stayed within the limits.
+// Uses the lowest and highest reading of each point, because a short spike disappears in the average.
+export function furthestPastLimit(points, upper, lower) {
+  let worst = null;
+  let worstPast = 0;
+  for (const { t, avg, min, max } of points) {
+    if (avg === null) continue;
+    const above = upper !== null ? max - upper : 0;
+    const below = lower !== null ? lower - min : 0;
+    if (Math.max(above, below) > worstPast) {
+      worstPast = Math.max(above, below);
+      worst = { t, value: above >= below ? max : min };
+    }
+  }
+  return worst;
 }
 
 // Four evenly spaced labels along the bottom (few, so they fit on a phone)
