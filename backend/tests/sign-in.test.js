@@ -149,6 +149,21 @@ test('a stolen, already used refresh token ends every session of that user', asy
   assert.equal((await browser.refresh()).status, 401);
 });
 
+test('after a theft alarm, the old tokens cannot end the session of the next sign in', async () => {
+  const { browser, user } = await app.signedIn();
+  const thief = app.client();
+  thief.cookie = browser.cookie;
+  await browser.refresh();
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
+  await thief.refresh(); // the alarm: every session ends
+  const again = app.client();
+  await again.login(user.email);
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
+  assert.equal((await browser.refresh()).status, 401);
+  assert.equal((await thief.refresh()).status, 401);
+  assert.equal((await again.refresh()).status, 200);
+});
+
 test('refresh refuses missing, unknown and expired cookies', async () => {
   const browser = app.client();
   assert.equal((await browser.refresh()).status, 401);

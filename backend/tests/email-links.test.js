@@ -148,7 +148,7 @@ test('forgot password takes as long for an unknown address as for a known one', 
   assert.ok(known - unknown < 200, `known ${Math.round(known)} ms, unknown ${Math.round(unknown)} ms`);
 });
 
-test('after signing in again, an old device cannot end the new session (reset)', { todo: 'finding 1' }, async () => {
+test('after signing in again, an old device cannot end the new session (reset)', async () => {
   const { browser: oldPhone, user } = await app.signedIn({ remember: true });
   const token = await resetToken(user);
   await app.client().post('/api/auth/reset-password', { token, newPassword: NEW_PASSWORD });
