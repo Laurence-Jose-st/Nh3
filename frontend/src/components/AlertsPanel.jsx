@@ -3,21 +3,12 @@ import Message from './Message';
 import { AlertsSkeleton } from './Skeleton';
 import StatusChip from './StatusChip';
 import { alertLimit, formatValue, sensorInfo } from '../lib/sensors';
-import { sensorStatus } from '../lib/limits';
 import { btnSecondary } from './buttons';
 import { formatWhen } from '../lib/format';
 
-// An open alert is Warning or Critical by how far the worst reading went past the limit.
-// If the limit was removed since, treat it as Critical.
-function severity(alert, limit) {
-  const status = sensorStatus(alert.peakValue, limit);
-  return status === 'warning' ? 'warning' : 'critical';
-}
-
-function AlertItem({ alert, limit, now }) {
+function AlertItem({ alert, now }) {
   const info = sensorInfo(alert.sensor);
   const open = !alert.resolvedAt;
-  const level = severity(alert, limit);
   const unit = info.unit ? ` ${info.unit}` : '';
   return (
     <li className="flex items-start justify-between gap-3">
@@ -32,7 +23,7 @@ function AlertItem({ alert, limit, now }) {
         </p>
       </div>
       {open ? (
-        <StatusChip status={level} />
+        <StatusChip status={alert.severity} />
       ) : (
         <span className="inline-flex h-[26px] shrink-0 items-center rounded-full bg-neutral-bg px-3 text-[13px] font-semibold text-neutral-text">
           Resolved
@@ -43,7 +34,7 @@ function AlertItem({ alert, limit, now }) {
 }
 
 // data = { openCount, alerts } from the backend; hasLimits = at least one limit is set on this device
-export default function AlertsPanel({ deviceCode, data, error, hasLimits, limits = {}, now, className = '' }) {
+export default function AlertsPanel({ deviceCode, data, error, hasLimits, now, className = '' }) {
   const settings = `/devices/${encodeURIComponent(deviceCode)}/settings`;
   const history = `/history?device=${encodeURIComponent(deviceCode)}`;
   return (
@@ -84,7 +75,7 @@ export default function AlertsPanel({ deviceCode, data, error, hasLimits, limits
         {data && data.alerts.length > 0 && (
           <ul className="space-y-6">
             {data.alerts.map((alert) => (
-              <AlertItem key={alert.id} alert={alert} limit={limits[alert.sensor]} now={now} />
+              <AlertItem key={alert.id} alert={alert} now={now} />
             ))}
           </ul>
         )}

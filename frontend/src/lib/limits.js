@@ -20,6 +20,11 @@ function rangeSpan(limit) {
   return span || 1;
 }
 
+// Computers calculate decimals with a tiny error: 30.6 - 30 gives 0.6000000000000014. Rounding removes it, so a value
+// exactly on a boundary gets the same status here as in the database, which calculates exactly.
+const exact = (number) => Number(number.toFixed(9));
+
+// The same rule is in the backend, in HISTORY_CTE (db.js) and SEVERITY_SQL (limits.js).
 // limit = { min, max } (either can be null) or undefined when nothing is set.
 // Returns 'unset', 'normal', 'warning' or 'critical':
 //   warning  = near a limit, or past it by up to 10% of the range
@@ -33,13 +38,8 @@ export function sensorStatus(value, limit) {
     limit.max !== null ? value - limit.max : -Infinity,
     limit.min !== null ? limit.min - value : -Infinity
   );
-  if (past > 0) return past / span > CRITICAL_OVERSHOOT_FRACTION ? 'critical' : 'warning';
-
-  const margin = span * NEAR_LIMIT_FRACTION;
-  if ((limit.max !== null && value >= limit.max - margin) || (limit.min !== null && value <= limit.min + margin)) {
-    return 'warning';
-  }
-  return 'normal';
+  if (past > 0) return exact(past - span * CRITICAL_OVERSHOOT_FRACTION) > 0 ? 'critical' : 'warning';
+  return exact(past + span * NEAR_LIMIT_FRACTION) >= 0 ? 'warning' : 'normal';
 }
 
 // "24.0 – 30.0 °C", "max 8.50", "min 24.0 °C"

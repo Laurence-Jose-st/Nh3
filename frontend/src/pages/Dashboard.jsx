@@ -126,7 +126,6 @@ function DeviceView({ device }) {
               data={alertData}
               error={alertError}
               hasLimits={hasLimits}
-              limits={limits}
               now={now}
               className={`${hasOpenAlert ? 'order-1' : 'order-4'} self-start xl:order-3 xl:col-span-2`}
             />
