@@ -152,20 +152,61 @@ test('readings of a registered device are saved; others and broken messages are 
   assert.equal(ghost.rowCount, 0);
 });
 
+// Sends one reading with this timestamp and returns the time it was saved under
+let timeTests = 0;
+async function savedTime(timestamp) {
+  timeTests += 1;
+  const code = await app.createDevice(`NH3-TIME-${timeTests}`, { readings: false });
+  await app.publish(code, { temp: 20, timestamp });
+  const { rows } = await app.query('select recorded_at from readings where device_code = $1', [code]);
+  assert.equal(rows.length, 1, 'the reading itself is always kept');
+  return rows[0].recorded_at;
+}
+const MINUTE = 60 * 1000;
+const DAY = 24 * 60 * MINUTE;
+const fromNow = (ms) => new Date(Date.now() + ms).toISOString();
+
 for (const [name, timestamp] of [
+  ['missing', () => undefined],
   ['null', () => null],
-  ['in Unix seconds', () => Math.floor(Date.now() / 1000)],
-  ['a year ahead', () => new Date(Date.now() + 365 * 86400000).toISOString()],
+  ['empty', () => ''],
+  ['not a date', () => 'yesterday'],
+  ['true', () => true],
+  ['a list', () => [2026]],
+  ['zero', () => 0],
+  ['seconds since the device started', () => 5230],
+  ['from a clock that was never set', () => '2000-01-01T00:00:12Z'],
+  ['a year ahead', () => fromNow(365 * DAY)],
+  ['8 hours ahead (local time sent as UTC)', () => fromNow(8 * 60 * MINUTE)],
+  ['too large for a date', () => 1e20],
 ]) {
-  test(`a timestamp that is ${name} is not saved as a wrong date`, { todo: 'finding 9' }, async () => {
-    const code = `NH3-TIME-${name.length}`;
-    await app.createDevice(code, { readings: false });
-    await app.publish(code, { temp: 20, timestamp: timestamp() });
-    const { rows } = await app.query('select recorded_at from readings where device_code = $1', [code]);
-    const minutesOff = Math.abs(rows[0].recorded_at - Date.now()) / 60000;
-    assert.ok(minutesOff < 5, `saved as ${rows[0].recorded_at.toISOString()}`);
+  test(`a timestamp that is ${name} is replaced by the time of arrival`, async () => {
+    const saved = await savedTime(timestamp());
+    assert.ok(Math.abs(saved - Date.now()) < MINUTE, `saved as ${saved.toISOString()}`);
   });
 }
+
+test('a timestamp in Unix seconds or milliseconds is understood', async () => {
+  const seconds = Math.floor((Date.now() - 10 * MINUTE) / 1000);
+  assert.equal((await savedTime(seconds)).getTime(), seconds * 1000);
+  assert.equal((await savedTime(seconds * 1000)).getTime(), seconds * 1000);
+});
+
+test('a correct timestamp is kept, also of readings a device saved up while it was offline', async () => {
+  for (const ms of [0, -5 * MINUTE, -3 * DAY, -29 * DAY]) {
+    const timestamp = fromNow(ms);
+    assert.equal((await savedTime(timestamp)).toISOString(), timestamp);
+  }
+});
+
+test('one reading with a date in the future does not stay the "latest" value', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-FUTURE', { owner: user, readings: false });
+  await app.publish('NH3-FUTURE', { temp: 99, timestamp: fromNow(365 * DAY) });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await app.publish('NH3-FUTURE', { temp: 21, timestamp: fromNow(0) });
+  assert.equal((await browser.get('/api/devices/NH3-FUTURE/latest')).body.latest.temp.value, 21);
+});
 
 // ---------- History, chart and export ----------
 test('history groups sensors by time, newest first, with the worst status, a filter and pages', async () => {

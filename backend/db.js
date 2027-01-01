@@ -42,6 +42,22 @@ async function deviceExists(deviceCode) {
   return false;
 }
 
+// A device clock can be wrong, so its timestamp is only used when it is believable: at most a minute ahead, and not
+// older than 30 days (a device may send readings it saved up while it was offline).
+const MAX_AHEAD_MS = 60 * 1000;
+const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+// When a reading was taken. Accepts an ISO date, or Unix time in seconds or milliseconds. Anything else, or a time
+// that is not believable, becomes the time of arrival.
+function readingTime(timestamp, now = new Date()) {
+  let time = NaN;
+  if (typeof timestamp === 'string') time = new Date(timestamp).getTime();
+  // As milliseconds, numbers this small are dates before 1974, so they must be seconds
+  else if (typeof timestamp === 'number') time = timestamp < 1e11 ? timestamp * 1000 : timestamp;
+  const believable = time <= now.getTime() + MAX_AHEAD_MS && time >= now.getTime() - MAX_AGE_MS;
+  return believable ? new Date(time) : now;
+}
+
 // Saves one row per numeric sensor value. Returns how many rows were saved.
 async function saveReading(deviceCode, reading) {
   const sensors = [];
@@ -55,9 +71,7 @@ async function saveReading(deviceCode, reading) {
   }
   if (sensors.length === 0) return 0;
 
-  // Use the device's timestamp if it is valid, otherwise the current time.
-  let recordedAt = new Date(reading.timestamp);
-  if (Number.isNaN(recordedAt.getTime())) recordedAt = new Date();
+  const recordedAt = readingTime(reading.timestamp);
 
   await pool.query(
     `insert into readings (device_code, sensor_type, value, recorded_at)
