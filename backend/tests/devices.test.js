@@ -1,0 +1,231 @@
+// Devices: who can reach them, linking, online status, history and export
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { startBackend } = require('./helpers/backend');
+
+let app;
+before(async () => (app = await startBackend()));
+after(() => app.stop());
+
+const claim = (browser, deviceCode) => browser.post('/api/devices/claim', { deviceCode });
+
+// Every route of one device
+const deviceRoutes = (code) => [
+  ['GET', `/api/devices/${code}/latest`],
+  ['GET', `/api/devices/${code}/history`],
+  ['GET', `/api/devices/${code}/export.csv`],
+  ['GET', `/api/devices/${code}/series?sensor=temp`],
+  ['GET', `/api/devices/${code}/limits`],
+  ['PUT', `/api/devices/${code}/limits/temp`, { max: 30 }],
+  ['DELETE', `/api/devices/${code}/limits/temp`],
+  ['GET', `/api/devices/${code}/alerts`],
+];
+
+// ---------- Ownership ----------
+test('the list above covers every device route in the code', () => {
+  const { router } = require('../devices');
+  const limits = require('../limits').router;
+  const inCode = [...router.stack, ...limits.stack]
+    .filter((layer) => layer.route && layer.route.path.startsWith('/:code'))
+    .flatMap((layer) => Object.keys(layer.route.methods).map((m) => `${m.toUpperCase()} ${layer.route.path}`));
+  const listed = deviceRoutes(':code').map(([m, url]) =>
+    `${m} ${url.replace('/api/devices', '').split('?')[0].replace('limits/temp', 'limits/:sensor')}`
+  );
+  assert.deepEqual(listed.sort(), inCode.sort());
+});
+
+test('a user cannot reach the device of another user, and cannot tell that it exists', async () => {
+  const owner = await app.signedIn();
+  const stranger = await app.signedIn();
+  await app.createDevice('NH3-OWNED', { owner: owner.user });
+  const mine = deviceRoutes('NH3-OWNED');
+  const missing = deviceRoutes('NH3-NOT-REAL');
+  for (const [index, [method, url, body]] of mine.entries()) {
+    const refused = await stranger.browser.send(method, url, body);
+    const unknown = await stranger.browser.send(...missing[index]);
+    assert.equal(refused.status, 404, `${method} ${url}`);
+    assert.deepEqual(refused.body, unknown.body);
+    const allowed = await owner.browser.send(method, url, body);
+    assert.ok(allowed.status < 300, `${method} ${url} for the owner: ${allowed.status}`);
+  }
+  assert.deepEqual((await stranger.browser.get('/api/devices')).body, []);
+  assert.deepEqual((await owner.browser.get('/api/devices')).body.map((d) => d.deviceCode), ['NH3-OWNED']);
+});
+
+// ---------- Linking ----------
+test('a device that passes its checks is linked, whatever the capital letters', async () => {
+  const { browser } = await app.signedIn();
+  await app.createDevice('NH3-GOOD');
+  const res = await claim(browser, ' nh3-good ');
+  assert.equal(res.status, 201);
+  assert.equal(res.body.linked, true);
+  assert.deepEqual(res.body.checks.map((c) => c.status), ['pass', 'pass', 'pass']);
+  const again = await claim(browser, 'NH3-GOOD');
+  assert.deepEqual([again.status, again.body.linked, again.body.alreadyMine], [200, true, true]);
+});
+
+test('linking needs a verified email', async () => {
+  const { browser, user } = await app.signedIn({ verified: false });
+  await app.createDevice('NH3-UNVERIFIED');
+  const res = await claim(browser, 'NH3-UNVERIFIED');
+  assert.deepEqual([res.status, res.body.code], [403, 'email_not_verified']);
+  await app.query('update users set email_verified_at = now() where id = $1', [user.id]);
+  assert.equal((await claim(browser, 'NH3-UNVERIFIED')).status, 201, 'works at once, without signing in again');
+});
+
+test('a device has one owner; a taken code looks the same as an unknown one', async () => {
+  const owner = await app.signedIn();
+  const other = await app.signedIn();
+  await app.createDevice('NH3-TAKEN', { owner: owner.user });
+  const taken = await claim(other.browser, 'NH3-TAKEN');
+  const unknown = await claim(other.browser, 'NH3-UNKNOWN');
+  assert.equal(taken.body.linked, false);
+  assert.deepEqual(taken.body.checks, unknown.body.checks);
+});
+
+test('two people linking the same device at the same moment: only one gets it', async () => {
+  const people = [await app.signedIn(), await app.signedIn()];
+  await app.createDevice('NH3-RACE');
+  await Promise.all(people.map(({ browser }) => claim(browser, 'NH3-RACE')));
+  const { rows } = await app.query("select user_id from user_devices where device_code = 'NH3-RACE'");
+  assert.equal(rows.length, 1);
+});
+
+test('a silent device or one with a missing sensor is not linked; a late one is, with a warning', async () => {
+  const { browser } = await app.signedIn();
+  await app.createDevice('NH3-SILENT', { readings: false });
+  await app.createDevice('NH3-PARTIAL', { readings: { temp: 28, ph: 7 } });
+  await app.createDevice('NH3-LATE', { ageSeconds: 600 });
+  assert.equal((await claim(browser, 'NH3-SILENT')).body.linked, false);
+  const partial = (await claim(browser, 'NH3-PARTIAL')).body;
+  assert.equal(partial.linked, false);
+  assert.match(partial.checks[2].message, /ammonia, humidity, chlorine/);
+  const late = (await claim(browser, 'NH3-LATE')).body;
+  assert.deepEqual([late.linked, late.checks[1].status], [true, 'warning']);
+});
+
+test('"check" never links, and a code that cannot be right is refused', async () => {
+  const { browser } = await app.signedIn();
+  await app.createDevice('NH3-CHECK');
+  assert.equal((await browser.post('/api/devices/check', { deviceCode: 'NH3-CHECK' })).body.canLink, true);
+  assert.deepEqual((await browser.get('/api/devices')).body, []);
+  for (const code of ['', 'ab', '-NH3', "NH3'; --", 'x'.repeat(33), 5, null]) {
+    assert.equal((await claim(browser, code)).status, 400, String(code));
+  }
+});
+
+test('a new owner does not see the history, limits or alerts of the previous owner', { todo: 'finding 10' }, async () => {
+  const first = await app.signedIn();
+  const second = await app.signedIn();
+  const admin = await app.signedIn({ role: 'admin' });
+  await app.createDevice('NH3-RESOLD', { owner: first.user, ageSeconds: 3600 });
+  await first.browser.put('/api/devices/NH3-RESOLD/limits/temp', { max: 20 }); // also opens an alert
+  assert.equal((await admin.browser.delete('/api/admin/devices/NH3-RESOLD/owner')).status, 204);
+  await app.addReading('NH3-RESOLD', { temp: 15, ph: 7, ammonia: 0.1, humidity: 60, chlorine: 0.5 });
+  assert.equal((await claim(second.browser, 'NH3-RESOLD')).status, 201);
+
+  const read = async (what) => (await second.browser.get(`/api/devices/NH3-RESOLD/${what}`)).body;
+  assert.ok((await read('history')).total <= 1, 'old readings are hidden');
+  assert.deepEqual((await read('limits')).limits, {}, 'old limits are hidden');
+  assert.equal((await read('alerts')).alerts.length, 0, 'old alerts are hidden');
+});
+
+// ---------- Online status ----------
+test('a device is online when it sent a reading in the last 2 minutes', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-ON', { owner: user, ageSeconds: 110 });
+  await app.createDevice('NH3-OFF', { owner: user, ageSeconds: 130 });
+  await app.createDevice('NH3-NEVER', { owner: user, readings: false });
+  const list = (await browser.get('/api/devices')).body;
+  assert.deepEqual(Object.fromEntries(list.map((d) => [d.deviceCode, d.online])), {
+    'NH3-ON': true, 'NH3-OFF': false, 'NH3-NEVER': false,
+  });
+});
+
+test('an "offline" message counts until the device sends a newer reading', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-WILL', { owner: user, ageSeconds: 30 });
+  const online = async () => (await browser.get('/api/devices/NH3-WILL/latest')).body.online;
+  assert.equal(await online(), true);
+  await app.publish('NH3-WILL', 'offline', 'status');
+  assert.equal(await online(), false);
+  await app.publish('NH3-WILL', '{"status":"online"}', 'status');
+  assert.equal(await online(), true);
+});
+
+// ---------- Readings from devices ----------
+test('readings of a registered device are saved; others and broken messages are ignored', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-LIVE', { owner: user, readings: false });
+  await app.publish('NH3-LIVE', { temp: 21.5, ph: 7, note: 'text', bad: null, timestamp: new Date().toISOString() });
+  await app.publish('NH3-LIVE', 'not json');
+  await app.publish('NH3-LIVE', [1, 2]);
+  await app.publish('NH3-GHOST', { temp: 20 });
+  const { latest } = (await browser.get('/api/devices/NH3-LIVE/latest')).body;
+  assert.deepEqual(Object.keys(latest).sort(), ['ph', 'temp']);
+  assert.equal(latest.temp.value, 21.5);
+  const ghost = await app.query("select 1 from readings where device_code = 'NH3-GHOST'");
+  assert.equal(ghost.rowCount, 0);
+});
+
+for (const [name, timestamp] of [
+  ['null', () => null],
+  ['in Unix seconds', () => Math.floor(Date.now() / 1000)],
+  ['a year ahead', () => new Date(Date.now() + 365 * 86400000).toISOString()],
+]) {
+  test(`a timestamp that is ${name} is not saved as a wrong date`, { todo: 'finding 9' }, async () => {
+    const code = `NH3-TIME-${name.length}`;
+    await app.createDevice(code, { readings: false });
+    await app.publish(code, { temp: 20, timestamp: timestamp() });
+    const { rows } = await app.query('select recorded_at from readings where device_code = $1', [code]);
+    const minutesOff = Math.abs(rows[0].recorded_at - Date.now()) / 60000;
+    assert.ok(minutesOff < 5, `saved as ${rows[0].recorded_at.toISOString()}`);
+  });
+}
+
+// ---------- History, chart and export ----------
+test('history groups sensors by time, newest first, with the worst status, a filter and pages', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-HIST', { owner: user, readings: false });
+  await browser.put('/api/devices/NH3-HIST/limits/temp', { min: 20, max: 30 });
+  const start = Date.now() - 60000;
+  for (const temp of [25, 29.5, 31, 32]) { // normal, near the limit, just past it, far past it
+    await app.publish('NH3-HIST', { temp, ph: 7, timestamp: new Date(start + temp * 1000).toISOString() });
+  }
+  const url = '/api/devices/NH3-HIST/history';
+  const all = (await browser.get(url)).body;
+  assert.equal(all.total, 4, 'temp and ph of one message are one row');
+  assert.deepEqual(all.rows.map((r) => [r.values.temp, r.values.ph, r.status]), [
+    [32, 7, 'critical'], [31, 7, 'warning'], [29.5, 7, 'warning'], [25, 7, 'normal'],
+  ]);
+  assert.equal((await browser.get(`${url}?status=warning`)).body.total, 2);
+  const page = (await browser.get(`${url}?pageSize=3&page=2`)).body;
+  assert.deepEqual([page.rows.length, page.totalPages], [1, 2]);
+  for (const bad of ['status=bad', 'from=never', 'from=2026-02-01&to=2026-01-01']) {
+    assert.equal((await browser.get(`${url}?${bad}`)).status, 400, bad);
+  }
+});
+
+test('the CSV export holds the readings and cannot run a formula in a spreadsheet', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-CSV', { owner: user, readings: { temp: 21.5, '=HYPERLINK("x")': 1 } });
+  const res = await browser.get('/api/devices/NH3-CSV/export.csv');
+  assert.match(res.headers.get('content-type'), /text\/csv/);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.match(res.text, /^device,timestamp,sensor,value\r\n/);
+  assert.match(res.text, /"NH3-CSV",\d{4}-[^,]+,"temp",21\.5/);
+  assert.ok(res.text.includes(`"'=HYPERLINK(""x"")"`));
+});
+
+test('the chart averages readings and refuses ranges that make no sense', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-CHART', { owner: user, readings: { temp: 20 }, ageSeconds: 7200 });
+  await app.addReading('NH3-CHART', { temp: 30 }, 7200);
+  const url = '/api/devices/NH3-CHART/series';
+  const { points } = (await browser.get(`${url}?sensor=temp&range=24h`)).body;
+  assert.equal(points.reduce((n, p) => n + p.count, 0), 2);
+  assert.equal(Math.max(...points.map((p) => p.max)), 30);
+  for (const bad of ['', 'sensor=a;b', 'sensor=temp&range=9y', 'sensor=temp&from=2020-01-01', 'sensor=temp&from=x']) {
+    assert.equal((await browser.get(`${url}?${bad}`)).status, 400, bad);
+  }
+});
