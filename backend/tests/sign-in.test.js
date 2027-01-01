@@ -183,14 +183,53 @@ test('refresh and sign out need the X-Requested-With header (protection against 
   assert.equal((await browser.refresh()).status, 200, 'the session still works');
 });
 
-test('two tabs refreshing at the same moment do not delete the new cookie', { todo: 'finding 6' }, async () => {
-  const { browser } = await app.signedIn();
-  const sharedCookie = browser.cookie;
+// Tabs share one cookie, so a slower tab can send the token that a faster tab has just used
+test('a second tab that refreshes just after the first stays signed in and leaves the new cookie alone', async () => {
+  const { browser, user } = await app.signedIn();
+  const slowTab = app.client();
+  slowTab.cookie = browser.cookie;
   assert.equal((await browser.refresh()).status, 200);
-  const secondTab = app.client();
-  secondTab.cookie = sharedCookie;
-  await secondTab.refresh();
-  assert.doesNotMatch(secondTab.setCookie, /^refresh_token=;/, 'both tabs share one cookie, so this deletes the new one');
+  const res = await slowTab.refresh();
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.getSetCookie().length, 0, 'the cookie of the first tab must stay');
+  assert.equal((await slowTab.get('/api/auth/me')).body.user.id, String(user.id));
+
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
+  assert.equal((await browser.refresh()).status, 200, 'the session goes on as usual');
+});
+
+test('five tabs refreshing at the same moment all stay signed in, with one new cookie', async () => {
+  const { browser, user } = await app.signedIn();
+  const tabs = Array.from({ length: 5 }, () => Object.assign(app.client(), { cookie: browser.cookie }));
+  const results = await Promise.all(tabs.map((tab) => tab.refresh()));
+  assert.deepEqual(results.map((r) => r.status), [200, 200, 200, 200, 200]);
+  assert.equal(results.filter((r) => r.headers.getSetCookie().length > 0).length, 1);
+  const live = (await sessionsOf(user)).filter((s) => !s.revoked_at);
+  assert.equal(live.length, 1, 'no extra sessions are left behind');
+});
+
+test('an already used token is accepted for 10 seconds only', async () => {
+  const { browser, user } = await app.signedIn();
+  const late = app.client();
+  late.cookie = browser.cookie;
+  await browser.refresh();
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 11);
+  assert.equal((await late.refresh()).status, 401);
+});
+
+test('after signing out the token is refused at once, and using it later does not end other sessions', async () => {
+  const { browser, user } = await app.signedIn();
+  const phone = app.client();
+  await phone.login(user.email);
+  const oldTab = app.client();
+  oldTab.cookie = browser.cookie;
+  const stale = oldTab.cookie;
+  await browser.post('/api/auth/logout');
+  assert.equal((await oldTab.refresh()).status, 401);
+  await app.age('refresh_tokens', 'revoked_at', 'user_id = $1', [user.id], 60);
+  oldTab.cookie = stale;
+  assert.equal((await oldTab.refresh()).status, 401);
+  assert.equal((await phone.refresh()).status, 200, 'this was a sign-out, not a theft');
 });
 
 // ---------- Sign out ----------
