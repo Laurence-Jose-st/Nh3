@@ -223,8 +223,8 @@ function HistoryBody({ device, sensorKeys }) {
 
           {data && data.rows.length > 0 && (
             <>
-              {/* From md up: a table with a column per sensor. On a phone: a list, one entry per reading time. */}
-              <div className="mt-3 hidden overflow-x-auto px-5 md:block">
+              {/* From lg up: a table with a column per sensor. Below that it does not fit: a list, one entry per reading time. */}
+              <div className="mt-3 hidden overflow-x-auto px-5 lg:block">
                 <table className="min-w-full text-left text-sm">
                   <caption className="sr-only">Readings for {deviceCode}</caption>
                   <thead>
@@ -256,7 +256,7 @@ function HistoryBody({ device, sensorKeys }) {
                 </table>
               </div>
 
-              <ul className="mt-3 divide-y divide-line border-t border-line px-5 md:hidden">
+              <ul className="mt-3 divide-y divide-line border-t border-line px-5 lg:hidden">
                 {data.rows.map((row) => (
                   <li key={row.recordedAt} className="flex items-start justify-between gap-3 py-4">
                     <div className="min-w-0">
