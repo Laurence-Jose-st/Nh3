@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar';
 import AppShell from '../components/AppShell';
+import MaskedEmail from '../components/MaskedEmail';
 import Message from '../components/Message';
+import PasswordDialog from '../components/PasswordDialog';
 import PageHeading from '../components/PageHeading';
 import ProfileForm from '../components/ProfileForm';
 import { api } from '../lib/api';
@@ -101,6 +103,8 @@ export default function Profile() {
   const { user } = useAuth();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [choosingPassword, setChoosingPassword] = useState(false);
+  const [showEmail, setShowEmail] = useState(false); // the address is hidden until the eye button is pressed
 
   if (editing) {
     return (
@@ -135,7 +139,9 @@ export default function Profile() {
               <p className="break-words font-display text-[22px] font-semibold leading-tight text-ink">
                 {user.displayName || 'No name yet'}
               </p>
-              <p className="mt-1 break-words text-sm text-muted">{user.email}</p>
+              <p className="mt-1 text-sm text-muted">
+                <MaskedEmail email={user.email} shown={showEmail} onToggle={() => setShowEmail((v) => !v)} />
+              </p>
               {user.role === 'admin' && (
                 <span className="mt-2 inline-block rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-brand-ink">
                   Admin
@@ -160,7 +166,10 @@ export default function Profile() {
             Personal information
           </h2>
           <dl className="mt-4 grid gap-x-8 sm:grid-cols-2">
-            <Row label="Email" value={user.email} />
+            <Row
+              label="Email"
+              value={<MaskedEmail email={user.email} shown={showEmail} onToggle={() => setShowEmail((v) => !v)} />}
+            />
             <Row label="Email status" value={user.emailVerified ? 'Verified' : 'Not verified yet'} />
             <Row label="Time zone" value={user.timeZone ? user.timeZone.replace(/_/g, ' ') : 'Not set'} />
             <Row label="Date joined" value={joinedText(user)} />
@@ -175,13 +184,21 @@ export default function Profile() {
           </h2>
           <div className="mt-4">
             <Setting title="Password" text="Update your account password.">
-              <Link to="/change-password" className={`${btnSecondary} px-5`}>
-                Change
-              </Link>
+              {/* With a verified email the person first chooses how (link by email, or the current password) */}
+              {user.emailVerified && !user.mustChangePassword ? (
+                <button type="button" onClick={() => setChoosingPassword(true)} className={`${btnSecondary} px-5`}>
+                  Change
+                </button>
+              ) : (
+                <Link to="/change-password" className={`${btnSecondary} px-5`}>
+                  Change
+                </Link>
+              )}
             </Setting>
           </div>
         </section>
       </div>
+      {choosingPassword && <PasswordDialog email={user.email} onClose={() => setChoosingPassword(false)} />}
     </AppShell>
   );
 }
