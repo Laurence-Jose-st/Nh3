@@ -126,6 +126,22 @@ test('a device is online when it sent a reading in the last 2 minutes', async ()
   });
 });
 
+// One sensor can stop while the others go on. Its last value must not look like a current one.
+test('a value measured more than 2 minutes ago is marked old, also while the device is online', async () => {
+  const { browser, user } = await app.signedIn();
+  await app.createDevice('NH3-OLDVALUE', { owner: user, readings: false });
+  const secondsAgo = (seconds) => new Date(Date.now() - seconds * 1000).toISOString();
+  await app.publish('NH3-OLDVALUE', { ph: 7, chlorine: 0.5, timestamp: secondsAgo(2 * 24 * 60 * 60) });
+  await app.publish('NH3-OLDVALUE', { chlorine: 0.6, timestamp: secondsAgo(130) });
+  await app.publish('NH3-OLDVALUE', { humidity: 60, timestamp: secondsAgo(110) });
+  await app.publish('NH3-OLDVALUE', { temp: 21 });
+  const { online, latest } = (await browser.get('/api/devices/NH3-OLDVALUE/latest')).body;
+  assert.equal(online, true);
+  const old = Object.fromEntries(Object.entries(latest).map(([sensor, { stale }]) => [sensor, stale]));
+  assert.deepEqual(old, { ph: true, chlorine: true, humidity: false, temp: false });
+  assert.equal(latest.ph.value, 7, 'the last value is still there');
+});
+
 test('an "offline" message counts until the device sends a newer reading', async () => {
   const { browser, user } = await app.signedIn();
   await app.createDevice('NH3-WILL', { owner: user, ageSeconds: 30 });
