@@ -27,6 +27,7 @@ const series = (...points) => ({
   bucketSeconds: 900,
   from: new Date(START).toISOString(),
   to: new Date(START + points.length * 15 * MINUTE - 1).toISOString(),
+  starts: points.map((p, i) => new Date(START + i * 15 * MINUTE).toISOString()),
   points: points.flatMap((p, i) => (p ? [{ t: new Date(START + i * 15 * MINUTE).toISOString(), avg: p[0], min: p[1], max: p[2] }] : [])),
 });
 const draw = (data, limit) => render(<SeriesChart series={data} sensor="ammonia" tickKey="24h" limit={limit} label="Ammonia" />).container;

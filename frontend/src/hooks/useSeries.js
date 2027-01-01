@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
+import { shownTimeZone } from '../lib/timeZones';
 
 // Loads the averaged readings for one sensor and range, and refreshes them every 30 seconds.
 // Changing the device, sensor or range starts a fresh load (the old chart is not shown under new labels).
@@ -12,7 +13,7 @@ export function useSeries(deviceCode, sensor, range, intervalMs = 30000) {
 
     async function load() {
       try {
-        const query = `sensor=${encodeURIComponent(sensor)}&range=${encodeURIComponent(range)}`;
+        const query = `sensor=${encodeURIComponent(sensor)}&range=${encodeURIComponent(range)}&timeZone=${encodeURIComponent(shownTimeZone() || '')}`;
         const data = await api(`/api/devices/${encodeURIComponent(deviceCode)}/series?${query}`);
         if (active) setState({ key, data, error: '' });
       } catch (err) {

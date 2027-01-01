@@ -127,7 +127,7 @@ export default function ProfileForm({ submitLabel, onSaved, onSkip, onCancel, no
           ))}
         </select>
         <p id="timeZone-hint" className="mt-1.5 text-xs text-muted">
-          Filled in from this browser. It is saved with your account for later use.
+          All dates and times on the website are shown in this time zone.
         </p>
       </div>
 

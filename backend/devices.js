@@ -3,6 +3,7 @@ const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
 const alerts = require('./alerts');
 const { ONLINE_WINDOW_SECONDS, isOld } = require('./freshness');
+const { bucketStarts, localTime, validTimeZone } = require('./timeZones');
 const { requireAuth, requireRole, requireVerified } = require('./auth');
 
 // ---------- Settings (change these in backend/.env, no code change needed) ----------
@@ -107,6 +108,9 @@ function humanAgo(totalSeconds) {
   if (hours < 48) return `${hours} hours ago`;
   return `${Math.round(hours / 24)} days ago`;
 }
+
+// The time zone that the website shows times in (?timeZone=Asia/Manila)
+const queryTimeZone = (query) => (validTimeZone(query.timeZone) ? query.timeZone : 'UTC');
 
 // Reads ?sensor=&from=&to= for the history table and the CSV export.
 function parseReadingFilter(query) {
@@ -442,8 +446,8 @@ router.get(
   })
 );
 
-// Every matching reading as a CSV file (oldest first).
-// Example: /api/devices/NH3-123/export.csv?sensor=temp&from=2026-12-14T00:00:00Z
+// Every matching reading as a CSV file (oldest first), with its time in UTC and in the time zone of the user.
+// Example: /api/devices/NH3-123/export.csv?sensor=temp&from=2026-12-14T00:00:00Z&timeZone=Asia/Manila
 router.get(
   '/:code/export.csv',
   requireDeviceAccess,
@@ -461,14 +465,18 @@ router.get(
     }
 
     const readings = await db.getReadingsForExport(req.deviceCode, filter);
-    const lines = ['device,timestamp,sensor,value'];
+    const timeZone = queryTimeZone(req.query);
+    const toLocal = localTime(timeZone);
+    const lines = [`device,timestamp,sensor,value,local time (${timeZone})`];
     for (const reading of readings) {
+      const recordedAt = new Date(reading.recordedAt);
       lines.push(
         [
           csvText(req.deviceCode),
-          new Date(reading.recordedAt).toISOString(),
+          recordedAt.toISOString(),
           csvText(reading.sensor),
           String(reading.value),
+          toLocal(recordedAt),
         ].join(',')
       );
     }
@@ -481,8 +489,8 @@ router.get(
   })
 );
 
-// Averaged readings for the trend chart.
-// Example: /api/devices/NH3-123/series?sensor=temp&range=24h
+// Averaged readings for the trend chart. starts = when every point starts, also those without data.
+// Example: /api/devices/NH3-123/series?sensor=temp&range=24h&timeZone=Asia/Manila
 router.get(
   '/:code/series',
   requireDeviceAccess,
@@ -495,10 +503,11 @@ router.get(
     if (window.error) return res.status(400).json({ error: window.error });
     const { rangeKey, from, to, bucket } = window;
 
+    const starts = bucketStarts(from, to, bucket, queryTimeZone(req.query));
     const points = await db.getSeries(req.deviceCode, sensor, {
       from,
       to,
-      bucketSeconds: bucket,
+      starts,
       since: req.since,
     });
     res.json({
@@ -508,6 +517,7 @@ router.get(
       from: from.toISOString(),
       to: to.toISOString(),
       bucketSeconds: bucket,
+      starts,
       points,
     });
   })

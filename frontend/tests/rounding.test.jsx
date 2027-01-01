@@ -47,7 +47,7 @@ test('so does the History page, in the table and in the phone list', async () =>
 });
 
 test('the text under the chart shows the limit as it was set', () => {
-  const series = { from: now, to: now, bucketSeconds: 900, points: [] };
+  const series = { from: now, to: now, bucketSeconds: 900, starts: [], points: [] };
   render(<SeriesChart series={series} sensor="humidity" tickKey="24h" limit={LIMITS.humidity} label="Humidity" />);
   screen.getByText('Upper limit: 60.4 %');
 });

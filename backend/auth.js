@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
+const { validTimeZone } = require('./timeZones');
 const mailer = require('./mailer');
 
 if (!process.env.JWT_SECRET) {
@@ -705,16 +706,6 @@ router.get('/me', requireSession, async (req, res) => {
 
 // ---------- Profile ----------
 const NAME_MAX = 40;
-
-function validTimeZone(value) {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 64) return false;
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 // Saves the profile, or skips the one-time profile step ({ skip: true }). Either way the step counts as done.
 // Only the fields that are sent change. An empty display name or time zone clears it.

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './AuthContext';
 import { api, refreshSession, setAccessToken, onSessionExpired } from '../lib/api';
+import { setTimeZone } from '../lib/timeZones';
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('loading'); // 'loading' while we check for a session, then 'ready'
+
+  // Set before the pages below are drawn, because every time on them uses it
+  setTimeZone(user ? user.timeZone : null);
 
   // On page load, try to restore the session from the refresh cookie
   useEffect(() => {

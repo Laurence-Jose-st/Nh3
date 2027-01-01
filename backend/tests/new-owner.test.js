@@ -49,7 +49,7 @@ test('the new owner sees no readings, limits or alerts of the previous owner', a
   assert.deepEqual((await read(owner, 'NH3-N1', 'latest')).latest, {});
   assert.equal((await read(owner, 'NH3-N1', 'history')).total, 0);
   assert.deepEqual((await read(owner, 'NH3-N1', 'series?sensor=temp&range=24h')).points, []);
-  assert.equal((await owner.get('/api/devices/NH3-N1/export.csv')).text, 'device,timestamp,sensor,value\r\n');
+  assert.equal((await owner.get('/api/devices/NH3-N1/export.csv')).text, 'device,timestamp,sensor,value,local time (UTC)\r\n');
   assert.deepEqual((await read(owner, 'NH3-N1', 'limits')).limits, {});
   for (const query of ['alerts', 'alerts?page=1']) {
     const { alerts, openCount } = await read(owner, 'NH3-N1', query);
