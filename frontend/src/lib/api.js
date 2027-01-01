@@ -60,8 +60,8 @@ export function refreshSession() {
       });
       const data = await readJson(res);
       if (!res.ok) {
-        accessToken = null;
-        throw new ApiError((data && data.error) || 'Session expired', res.status);
+        if (res.status === 401) accessToken = null;
+        throw new ApiError((data && data.error) || 'Something went wrong. Please try again.', res.status);
       }
       accessToken = data.accessToken;
       return data;
@@ -70,6 +70,13 @@ export function refreshSession() {
     });
   }
   return refreshPromise;
+}
+
+// A 401 about a wrong current password: the session is fine, so renewing it and asking again would not help.
+// Reads a copy, because the reply itself is read later.
+async function isWrongPassword(res) {
+  const data = await readJson(res.clone());
+  return Boolean(data) && data.code === 'wrong_password';
 }
 
 // Sends the request; if the token is missing or expired, renews it once and retries.
@@ -87,12 +94,13 @@ async function sendWithRetry(path, { method = 'GET', body, auth = true, headers 
     });
 
   let res = await send();
-  if (res.status === 401 && auth) {
+  if (res.status === 401 && auth && !(await isWrongPassword(res))) {
     try {
       await refreshSession();
     } catch (err) {
-      // The server being unreachable is not the same as an expired session: keep the user signed in
-      if (err.status === 0) throw err;
+      // Only 401 means that the session has ended. A server that cannot be reached (0), is restarting or is busy
+      // may answer the next request, so the user stays signed in.
+      if (err.status !== 401) throw err;
       expiredListeners.forEach((callback) => callback());
       throw new ApiError('Your session expired. Please log in again.', 401);
     }

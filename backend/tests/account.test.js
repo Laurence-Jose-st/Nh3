@@ -55,7 +55,8 @@ test('changing the password keeps the "Stay signed in" choice of this device', a
 
 test('changing the password needs the right current password and a strong new one', async () => {
   const { browser, user } = await app.signedIn();
-  assert.equal((await change(browser, 'Wrong1234')).status, 401);
+  const wrong = await change(browser, 'Wrong1234');
+  assert.deepEqual([wrong.status, wrong.body.code], [401, 'wrong_password'], 'the code tells it apart from an expired session');
   assert.equal((await change(browser, PASSWORD, 'weak')).status, 400);
   assert.equal((await change(browser, { length: 9 })).status, 400);
   assert.equal((await app.client().login(user.email)).status, 200, 'the password did not change');

@@ -85,7 +85,7 @@ test('change password points at the field that is wrong, without asking the back
 });
 
 test('a wrong current password is explained and does not sign the person out', async () => {
-  const app = await openApp('/change-password', {}, { [CHANGE]: () => [401, { error: 'Current password is incorrect' }] });
+  const app = await openApp('/change-password', {}, { [CHANGE]: () => [401, { error: 'Current password is incorrect', code: 'wrong_password' }] });
   change('Wrong1234', NEW);
   await screen.findByText('Current password is incorrect.');
   expect(app.path()).toBe('/change-password');
