@@ -75,14 +75,16 @@ async function listDevices() {
   return rows;
 }
 
+// since (here and below) hides what was saved before that time: the data of a previous owner. Empty = everything.
+
 // Newest value of each sensor for one device.
-async function getLatest(deviceCode) {
+async function getLatest(deviceCode, since = null) {
   const { rows } = await pool.query(
     `select distinct on (sensor_type) sensor_type, value, recorded_at
      from readings
-     where device_code = $1
+     where device_code = $1 and ($2::timestamptz is null or created_at >= $2::timestamptz)
      order by sensor_type, recorded_at desc`,
-    [deviceCode]
+    [deviceCode, since]
   );
   const latest = {};
   for (const row of rows) {
@@ -96,9 +98,9 @@ async function getLatest(deviceCode) {
 
 // WHERE clause shared by the history table, the row count and the CSV export.
 // sensor, from and to are optional; values always go in as parameters.
-function readingFilter(deviceCode, { sensor, from, to } = {}, alias = '') {
-  const conditions = [`${alias}device_code = $1`];
-  const params = [deviceCode];
+function readingFilter(deviceCode, { sensor, from, to, since } = {}, alias = '') {
+  const conditions = [`${alias}device_code = $1`, `($2::timestamptz is null or ${alias}created_at >= $2::timestamptz)`];
+  const params = [deviceCode, since || null];
   if (sensor) {
     params.push(sensor);
     conditions.push(`${alias}sensor_type = $${params.length}`);
@@ -137,6 +139,7 @@ const HISTORY_CTE = (where, statusRank) => `
                                else abs(coalesce(l.min_value, l.max_value)) end, 0), 1) as span
     from readings r
     left join sensor_limits l on l.device_code = r.device_code and l.sensor_type = r.sensor_type
+      and ($2::timestamptz is null or l.updated_at >= $2::timestamptz)
     where ${where}
   ),
   scored as (
@@ -161,7 +164,7 @@ const HISTORY_CTE = (where, statusRank) => `
 // total counts times (rows of the table), not single sensor values.
 async function getHistoryPage(deviceCode, filter, { limit, offset }) {
   const { status, ...range } = filter;
-  const { where, params } = readingFilter(deviceCode, { from: range.from, to: range.to }, 'r.');
+  const { where, params } = readingFilter(deviceCode, { from: range.from, to: range.to, since: range.since }, 'r.');
   const cte = HISTORY_CTE(where, STATUS_RANK[status] || 0);
 
   const counted = await pool.query(`${cte} select count(*)::int as total from per_time`, params);
@@ -209,16 +212,17 @@ async function getReadingsForExport(deviceCode, filter) {
 
 // Readings averaged into time buckets for charts (a week of 5-second readings is far too many points).
 // Returns one row per bucket that has data: { t, avg, min, max, count }.
-async function getSeries(deviceCode, sensor, { from, to, bucketSeconds }) {
+async function getSeries(deviceCode, sensor, { from, to, bucketSeconds, since = null }) {
   const { rows } = await pool.query(
     `select to_timestamp(floor(extract(epoch from recorded_at) / $3::double precision) * $3::double precision) as bucket,
             avg(value) as avg, min(value) as min, max(value) as max, count(*)::int as n
      from readings
      where device_code = $1 and sensor_type = $2
        and recorded_at >= $4::timestamptz and recorded_at <= $5::timestamptz
+       and ($6::timestamptz is null or created_at >= $6::timestamptz)
      group by bucket
      order by bucket`,
-    [deviceCode, sensor, bucketSeconds, from.toISOString(), to.toISOString()]
+    [deviceCode, sensor, bucketSeconds, from.toISOString(), to.toISOString(), since]
   );
   return rows.map((r) => ({
     t: r.bucket,

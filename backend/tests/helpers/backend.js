@@ -233,10 +233,12 @@ async function startBackend({ env = {} } = {}) {
 
   const ALL_SENSORS = { temp: 28, ph: 7.2, ammonia: 0.1, humidity: 60, chlorine: 0.5 };
 
-  // owner = a user row. readings = false for a device that never sent anything.
+  // owner = a user row, who linked the device 30 days ago. readings = false for a device that never sent anything.
   async function createDevice(code, { owner, readings = ALL_SENSORS, ageSeconds = 1 } = {}) {
     await query('insert into devices (device_code) values ($1)', [code]);
-    if (owner) await query('insert into user_devices (user_id, device_code) values ($1, $2)', [owner.id, code]);
+    if (owner) {
+      await query("insert into user_devices (user_id, device_code, linked_at) values ($1, $2, now() - interval '30 days')", [owner.id, code]);
+    }
     if (readings) await addReading(code, readings, ageSeconds);
     return code;
   }

@@ -6,25 +6,33 @@ const db = require('./db');
 const RESOLVE_MARGIN = 0.05;
 const CACHE_TTL_MS = 30 * 1000;
 const limitsCache = new Map(); // deviceCode -> { at, limits }
+let invalidations = 0;
 
 const num = (value) => (value === null || value === undefined ? null : Number(value));
 
+// The limits that raise alerts are the ones saved since the current owner linked the device. Limits of a previous
+// owner stay in the table but no longer count, and a device without an owner raises no alerts.
 // Limits of one device: { temp: { min: 24, max: 30 }, ph: { min: null, max: 8.5 } }
 async function getLimits(deviceCode) {
   const hit = limitsCache.get(deviceCode);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.limits;
 
+  const startedAt = invalidations;
   const { rows } = await db.query(
-    'select sensor_type, min_value, max_value from sensor_limits where device_code = $1',
+    `select l.sensor_type, l.min_value, l.max_value
+     from sensor_limits l join user_devices ud on ud.device_code = l.device_code
+     where l.device_code = $1 and l.updated_at >= ud.linked_at`,
     [deviceCode]
   );
   const limits = {};
   for (const row of rows) limits[row.sensor_type] = { min: num(row.min_value), max: num(row.max_value) };
-  limitsCache.set(deviceCode, { at: Date.now(), limits });
+  // Not kept when limits or owners changed while this was loading: it may already be out of date
+  if (startedAt === invalidations) limitsCache.set(deviceCode, { at: Date.now(), limits });
   return limits;
 }
 
 function invalidateLimits(deviceCode) {
+  invalidations += 1;
   limitsCache.delete(deviceCode);
 }
 
@@ -67,6 +75,11 @@ function decide(limit, value, open) {
 }
 
 // ---------- Database side ----------
+// Closes the open alerts of device $1 at time $2 when its owner changes. devices.js runs it in the same statement
+// that links or unlinks the device. resolved_value stays empty: the value did not come back to normal.
+const CLOSE_OPEN_ALERTS = `update alerts set resolved_at = greatest($2::timestamptz, opened_at), resolved_value = null
+  where device_code = $1 and resolved_at is null`;
+
 async function openAlert(deviceCode, sensor, direction, limitValue, value, when) {
   // the unique index means a second, simultaneous attempt is quietly ignored
   await db.query(
@@ -138,11 +151,12 @@ async function reevaluateSensor(deviceCode, sensor) {
     return;
   }
   const { rows } = await db.query(
-    `select value from readings where device_code = $1 and sensor_type = $2
-     order by recorded_at desc, id desc limit 1`,
+    `select r.value from readings r join user_devices ud on ud.device_code = r.device_code
+     where r.device_code = $1 and r.sensor_type = $2 and r.created_at >= ud.linked_at
+     order by r.recorded_at desc, r.id desc limit 1`,
     [deviceCode, sensor]
   );
   if (rows[0]) await applyToSensor(deviceCode, sensor, Number(rows[0].value), now, limit);
 }
 
-module.exports = { getLimits, invalidateLimits, classify, backInside, decide, processReading, reevaluateSensor };
+module.exports = { CLOSE_OPEN_ALERTS, getLimits, invalidateLimits, classify, backInside, decide, processReading, reevaluateSensor };

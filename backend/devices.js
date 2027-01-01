@@ -1,6 +1,7 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const db = require('./db');
+const alerts = require('./alerts');
 const { requireAuth, requireRole, requireVerified } = require('./auth');
 
 // ---------- Settings (change these in backend/.env, no code change needed) ----------
@@ -279,18 +280,27 @@ async function runSetupChecks(code, userId) {
 // ---------- Ownership check for device routes ----------
 // Users only reach devices linked to their account; admins reach every registered device.
 // Anything else gets a 404, so people cannot tell whether a code exists.
+//
+// An owner only sees data from after they linked the device; older data belongs to a previous owner.
+// It is hidden, not deleted, and admins still see it (for them both values below stay null):
+//   req.since        when the device was linked, by the database's clock (readings and limits)
+//   req.sinceServer  the same moment by this server's clock (alerts are stamped with that one)
 async function requireDeviceAccess(req, res, next) {
   try {
     const code = normalizeCode(req.params.code);
     const allowed =
       req.user.role === 'admin'
         ? await db.query('select 1 from devices where device_code = $1', [code])
-        : await db.query('select 1 from user_devices where user_id = $1 and device_code = $2', [
-            req.user.id,
-            code,
-          ]);
+        : await db.query(
+            `select linked_at::text as since, extract(epoch from (now() - linked_at))::float8 as age_seconds
+             from user_devices where user_id = $1 and device_code = $2`,
+            [req.user.id, code]
+          );
     if (allowed.rowCount === 0) return res.status(404).json({ error: 'Device not found' });
+    const { since, age_seconds: age } = allowed.rows[0];
     req.deviceCode = code;
+    req.since = since || null;
+    req.sinceServer = since ? new Date(Date.now() - age * 1000).toISOString() : null;
     next();
   } catch (err) {
     console.error(`${req.method} ${req.originalUrl} failed:`, err.message);
@@ -366,11 +376,14 @@ router.post(
     if (result.alreadyMine) return res.json({ ...result, linked: true });
 
     try {
-      // device_code is unique in user_devices, so only one account can ever own a device
-      await db.query('insert into user_devices (user_id, device_code) values ($1, $2)', [
-        req.user.id,
-        code,
-      ]);
+      // device_code is unique in user_devices, so only one account can ever own a device.
+      // An alert that is still open belongs to the past: it is closed in the same step.
+      await db.query(
+        `with closed as (${alerts.CLOSE_OPEN_ALERTS})
+         insert into user_devices (user_id, device_code) values ($3, $1)`,
+        [code, new Date().toISOString(), req.user.id]
+      );
+      alerts.invalidateLimits(code);
     } catch (err) {
       if (err.code === '23505') {
         return res.status(409).json({ error: 'This device was just linked to another account.' });
@@ -385,7 +398,7 @@ router.get(
   '/:code/latest',
   requireDeviceAccess,
   handle(async (req, res) => {
-    const latest = await db.getLatest(req.deviceCode);
+    const latest = await db.getLatest(req.deviceCode, req.since);
     const seen = (await getLastSeenMap([req.deviceCode]))[req.deviceCode];
     res.json({
       deviceCode: req.deviceCode,
@@ -413,7 +426,7 @@ router.get(
 
     const pageSize = Math.min(Math.max(parseInt(req.query.pageSize, 10) || HISTORY_PAGE_SIZE, 1), HISTORY_MAX_PAGE_SIZE);
     const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 1000000);
-    const { total, rows } = await db.getHistoryPage(req.deviceCode, { ...parsed.filter, status }, {
+    const { total, rows } = await db.getHistoryPage(req.deviceCode, { ...parsed.filter, status, since: req.since }, {
       limit: pageSize,
       offset: (page - 1) * pageSize,
     });
@@ -438,14 +451,15 @@ router.get(
     const parsed = parseReadingFilter(req.query);
     if (parsed.error) return res.status(400).json({ error: parsed.error });
 
-    const total = await db.countReadings(req.deviceCode, parsed.filter);
+    const filter = { ...parsed.filter, since: req.since };
+    const total = await db.countReadings(req.deviceCode, filter);
     if (total > exportMaxRows()) {
       return res.status(400).json({
         error: `Too many readings to export (${total}). Choose a shorter date range or a single sensor.`,
       });
     }
 
-    const readings = await db.getReadingsForExport(req.deviceCode, parsed.filter);
+    const readings = await db.getReadingsForExport(req.deviceCode, filter);
     const lines = ['device,timestamp,sensor,value'];
     for (const reading of readings) {
       lines.push(
@@ -484,6 +498,7 @@ router.get(
       from,
       to,
       bucketSeconds: bucket,
+      since: req.since,
     });
     res.json({
       deviceCode: req.deviceCode,
@@ -558,13 +573,19 @@ adminRouter.get(
   })
 );
 
-// Unlink a device from its owner so it can be claimed again
+// Unlink a device from its owner so it can be claimed again. The owner's open alerts are closed with it.
 adminRouter.delete(
   '/:code/owner',
   handle(async (req, res) => {
     const code = normalizeCode(req.params.code);
-    const { rowCount } = await db.query('delete from user_devices where device_code = $1', [code]);
+    const { rowCount } = await db.query(
+      `with unlinked as (delete from user_devices where device_code = $1 returning device_code),
+            closed as (${alerts.CLOSE_OPEN_ALERTS} and device_code in (select device_code from unlinked))
+       select device_code from unlinked`,
+      [code, new Date().toISOString()]
+    );
     if (rowCount === 0) return res.status(404).json({ error: 'This device is not linked to anyone' });
+    alerts.invalidateLimits(code);
     res.status(204).end();
   })
 );
