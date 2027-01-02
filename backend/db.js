@@ -1,4 +1,6 @@
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
 const { Pool } = require('pg');
 
 if (!process.env.DATABASE_URL) {
@@ -7,10 +9,17 @@ if (!process.env.DATABASE_URL) {
 }
 
 // Supabase requires SSL. Set DATABASE_SSL=false only for a database on your own computer.
-// If you ever get an SSL/certificate error with Supabase, tell your team before changing this.
+// The certificate proves that the server really is Supabase's. It is public, not a secret, and valid until April 2031.
+// A new one: Supabase, Database settings, SSL Configuration. After a certificate error, never turn the check off.
+const ssl =
+  process.env.DATABASE_SSL === 'false'
+    ? false
+    : { rejectUnauthorized: true, ca: fs.readFileSync(path.join(__dirname, 'supabase-ca.crt'), 'utf8') };
+
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
+  // SSL settings in the address (such as ?sslmode=require) would replace the ones above, so they are left out.
+  connectionString: process.env.DATABASE_URL.replace(/([?&])(?:ssl\w*|uselibpqcompat)=[^&]*/gi, '$1'),
+  ssl,
   max: 5,
 });
 
