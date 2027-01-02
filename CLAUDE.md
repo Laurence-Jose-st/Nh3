@@ -46,9 +46,10 @@ After the merge: `git checkout main; git pull; git branch -d <branch>; git remot
 
 ## What is next (milestone 5)
 
-- #13: tests and security checklist (email flows, Stay signed in, profile, tour and onboarding, the rules above).
-- #12: verify the displayed values.
-- GitHub Actions on every pull request (after #13).
-- #15: the real device and deployment. Set `APP_URL` and the `GMAIL_*` variables in Render; deal with the Google token (see Stack).
+- Done (January 2, 2027): #13 (tests and security checklist), GitHub Actions on every pull request, #12 (verify the displayed values).
+- #15: the real device and deployment. Work through part 3 of `docs/security-checklist.md`, which includes the database certificate (finding 7). Set `APP_URL` and the `GMAIL_*` variables in Render.
+  - Email: the Google token expires about January 9, 2027, and again about every 7 days, until the OAuth app is published. Publishing needs a homepage URL and a privacy policy URL on Google's Branding page. So the order is: add a Privacy page, deploy the frontend, fill in the Branding page, publish the app, get a new token.
+  - Device messages: values are plain numbers without quotes (`"temp": 28.1`, not `"temp": "28.1"`), and `timestamp` is in UTC, from a clock set over the internet.
+  - Device units: values must be in the units the website shows: `temp` in °C, `humidity` in %, `ammonia` and `chlorine` in mg/L, `ph` without a unit. The backend does not convert units.
 - Leftovers: About and Home pages (no frames), move the project out of `Downloads`, rename the Figma file, remove `ADMIN_PASSWORD` from `backend/.env`.
 - The project Doc lists user stories. US-18 and US-19 appear twice on purpose (closed GitHub issues use the old numbers); use issue numbers to tell them apart.
