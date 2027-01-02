@@ -133,7 +133,7 @@ The settings are in `backend/.env` and `simulator/.env`, copied from the example
 | `EXPORT_MAX_ROWS` | backend | Largest CSV export (default 100000) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | seed script | First admin account |
 | `DEVICE_CODE`, `INTERVAL_MS`, `SPIKE_CHANCE` | simulator | Device to simulate, publish interval and chance of an out-of-range spike |
-| `VITE_API_URL` | frontend | Address of the API (default `http://localhost:3000`) |
+| `VITE_API_URL` | frontend | Optional address of the API. Empty: `http://localhost:3000` with `npm run dev`, and the website's own address when built (Vercel passes `/api` on to Render, see `frontend/vercel.json`) |
 
 ## Tests
 

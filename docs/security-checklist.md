@@ -91,11 +91,10 @@ scrolls sideways, and the buttons are easy to tap.
 
 - [x] **Database certificate (finding 7).** The backend checks that it talks to Supabase, with `backend/supabase-ca.crt`.
   The certificate is valid until April 2031. There are no known-issue tests left.
-- [ ] **One site for the cookie.** Vercel and Render give two different sites. Browsers that block cookies from other
-  sites (Safari on iPhone, for example) would then sign people out at every reload. Use one domain for both (such as
-  `app.` and `api.`), or let Vercel pass `/api` on to Render. Check it on a real iPhone.
+- [ ] **One site for the cookie.** Vercel passes `/api` on to Render (`frontend/vercel.json`), so the browser sees one site.
+  Otherwise Safari on iPhone, for example, would sign people out at every reload. Check it on a real iPhone.
 - [ ] Render has `NODE_ENV=production`, a **new** `JWT_SECRET`, `APP_URL` and `FRONTEND_ORIGIN` with the real address, and
-  the `GMAIL_*` values. Vercel has only `VITE_API_URL`.
+  the `GMAIL_*` values. Vercel needs no variables.
 - [ ] The Google app is published, or another sending service is used, so that emails do not stop after 7 days.
 - [ ] The request limits count each visitor separately: after 20 wrong passwords on one network, another network can
   still sign in.
