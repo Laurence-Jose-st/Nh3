@@ -127,6 +127,9 @@ The settings are in `backend/.env` and `simulator/.env`, copied from the example
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER` | backend | Gmail account that sends the emails |
 | `MAIL_MODE` | backend | `gmail` or `console` (prints emails instead of sending them). Empty: Gmail if the four values above are set |
 | `NODE_ENV` | backend | `production` on the real server |
+| `TRUST_PROXY_HOPS` | backend | On the real server: how many proxies Render has in front of the backend (default 1) |
+| `PROXY_SECRET` | backend, Vercel | The same long random value in Render and in Vercel. It proves that a request came through the website, so each visitor is counted separately in the request limits |
+| `PROXY_CHECK` | backend | `true` opens `/api/proxy-check`, which writes the addresses of a request to the log. Only to find `TRUST_PROXY_HOPS` |
 | `PORT` | backend | Port of the API (default 3000) |
 | `ONLINE_WINDOW_SECONDS`, `OFFLINE_GRACE_SECONDS` | backend | When a device counts as online (defaults: 120 and 3) |
 | `EXPECTED_SENSORS` | backend | Sensors a device must report, for example `temp,humidity,ph,ammonia,chlorine` |

@@ -11,6 +11,7 @@ const devices = require('./devices');
 const alerts = require('./alerts');
 const freshness = require('./freshness');
 const limits = require('./limits');
+const visitorAddress = require('./visitorAddress');
 
 // ---------- Check required settings ----------
 const required = ['MQTT_URL', 'MQTT_USERNAME', 'MQTT_PASSWORD', 'DATABASE_URL', 'JWT_SECRET'];
@@ -23,8 +24,8 @@ if (missing.length > 0) {
 // ---------- Express server ----------
 const app = express();
 
-// Behind a host like Render, trust the proxy so rate limiting sees the real client address.
-if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+// Behind Vercel and Render, the request limits must see the real address of each visitor.
+visitorAddress.install(app);
 
 // Security headers (including Strict-Transport-Security, which browsers apply over HTTPS only).
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
