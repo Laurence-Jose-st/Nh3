@@ -56,6 +56,20 @@ test('with a temporary password, only "who am I" and "change password" answer', 
   assert.equal((await browser.get('/api/admin/users')).status, 403, 'a refresh does not lift the block');
 });
 
+test('no reply of the API may be kept by the browser or by a server in between', async () => {
+  const { browser } = await app.signedIn({ role: 'admin' });
+  const check = (res, what) => assert.equal(res.headers.get('cache-control'), 'no-store', `${what}: ${res.status}`);
+  for (const [method, url] of protectedRoutes()) {
+    const body = method === 'GET' ? undefined : {};
+    check(await app.client().send(method, url, body), `${method} ${url}, signed out`);
+    if (!url.endsWith('/logout')) check(await browser.send(method, url, body), `${method} ${url}`);
+  }
+  for (const route of PUBLIC) check(await app.client().post(route.split(' ')[1]), route);
+  check(await browser.get('/api/no-such-page'), 'unknown address');
+  check(await browser.send('POST', '/api/auth/login', '{broken'), 'broken request');
+  check(await browser.send('OPTIONS', '/api/devices', undefined, { 'access-control-request-method': 'GET' }), 'CORS question');
+});
+
 test('admin routes answer 403 to a normal user', async () => {
   const { browser } = await app.signedIn();
   const routes = [...routesOf(require('../auth').adminRouter, '/api/admin'), ...routesOf(require('../devices').adminRouter, '/api/admin/devices')];

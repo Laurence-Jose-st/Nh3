@@ -178,9 +178,15 @@ async function cooldownLeft(userId, purpose) {
 
 // Does work after the reply was sent. Sending an email takes a moment, so waiting for it would show from the
 // outside whether there was an account to send it to. Problems only go to the log.
+const unfinished = new Set();
 function afterReply(what, work) {
-  work().catch((err) => console.error(`${what} failed:`, err.message));
+  const done = work()
+    .catch((err) => console.error(`${what} failed:`, err.message))
+    .finally(() => unfinished.delete(done));
+  unfinished.add(done);
 }
+// Used when the server stops
+const finishWork = () => Promise.all(unfinished);
 
 // Addresses that were just told "you already have an account", so the sign up page cannot be used to spam one inbox.
 const recentlyNotified = new Map();
@@ -833,4 +839,4 @@ adminRouter.get('/users', async (req, res) => {
   }
 });
 
-module.exports = { router, adminRouter, requireAuth, requireRole, requireVerified };
+module.exports = { router, adminRouter, requireAuth, requireRole, requireVerified, finishWork };

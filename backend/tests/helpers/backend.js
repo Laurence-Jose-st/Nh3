@@ -283,13 +283,14 @@ async function startBackend({ env = {} } = {}) {
 
   async function stop() {
     server.closeAllConnections();
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => server.close(resolve)); // also fine when it has stopped already
     await database.close();
   }
 
   return {
     query, client, createUser, signedIn, createDevice, addReading, publish, outbox, gmail, logs, hashCosts, mqtt, mqttConnect,
     poolOptions: () => database.state.poolOptions,
+    databaseClosed: () => database.state.closed,
     // Moves saved times into the past, to test what happens later without waiting
     age: (table, column, where, params, seconds) =>
       query(`update ${table} set ${column} = ${column} - make_interval(secs => ${Number(seconds)}) where ${where}`, params),
