@@ -49,6 +49,17 @@ async function readJson(res) {
   }
 }
 
+// Whether the backend answers. Needs no session and changes nothing, so it can be asked again and again, and stopped
+// halfway. An error page from the host, or a page instead of data, is not an answer.
+export async function serverAnswers(signal) {
+  try {
+    const res = await fetch(`${API_URL}/api/auth/me`, { credentials: 'omit', cache: 'no-store', signal });
+    return res.status < 500 && Boolean(await readJson(res));
+  } catch {
+    return false;
+  }
+}
+
 // Asks the backend for a new access token using the refresh cookie.
 // If several calls happen at once they all share one request, because the backend
 // rotates the refresh token and a second parallel call would log the user out.
@@ -65,6 +76,8 @@ export function refreshSession() {
         if (res.status === 401) accessToken = null;
         throw new ApiError((data && data.error) || 'Something went wrong. Please try again.', res.status);
       }
+      // A page of the host instead of the backend's answer, for example while the server wakes up
+      if (!data || !data.accessToken) throw new ApiError(OFFLINE_MESSAGE, 0);
       accessToken = data.accessToken;
       return data;
     })().finally(() => {

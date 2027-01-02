@@ -54,7 +54,7 @@ export default function VerifyEmail() {
 
   useEffect(() => {
     // Wait until we know who is signed in here, so the request can say so
-    if (!token || status === 'loading' || started.current) return;
+    if (!token || status === 'loading' || status === 'waking' || started.current) return;
     started.current = true; // one request only, even when React runs the effect twice in development
     verify();
   }, [token, status, verify]);
@@ -74,7 +74,11 @@ export default function VerifyEmail() {
   return (
     <AuthLayout homeTo={user ? '/dashboard' : '/'} title="Verify email" subtitle={SUBTITLES[state]}>
       <div className="space-y-4">
-        {state === 'checking' && <p className="text-sm text-muted">One moment.</p>}
+        {state === 'checking' && (
+          <p className="text-sm text-muted">
+            {status === 'waking' ? 'Waking up the server. This can take up to a minute.' : 'One moment.'}
+          </p>
+        )}
         {state === 'password' && (
           <>
             <form onSubmit={handleSubmit} className="space-y-5" noValidate>

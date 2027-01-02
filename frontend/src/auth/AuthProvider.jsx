@@ -1,33 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthContext } from './AuthContext';
-import { api, refreshSession, setAccessToken, onSessionExpired } from '../lib/api';
+import { startSession } from './startSession';
+import { api, setAccessToken, onSessionExpired } from '../lib/api';
 import { setTimeZone } from '../lib/timeZones';
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState('loading'); // 'loading' while we check for a session, then 'ready'
+  // 'loading' while we check for a session, then 'ready'. When the server does not answer: 'waking' (still asking),
+  // then 'unreachable' (gave up). Nobody knows then whether the person is signed in, so nothing is cleared.
+  const [status, setStatus] = useState('loading');
+  const [attempt, setAttempt] = useState(0);
 
   // Set before the pages below are drawn, because every time on them uses it
   setTimeZone(user ? user.timeZone : null);
 
   // On page load, try to restore the session from the refresh cookie
   useEffect(() => {
-    let active = true;
-    refreshSession()
-      .then((data) => {
-        if (active) setUser(data.user);
-      })
-      .catch(() => {
-        if (active) setUser(null);
-      })
-      .finally(() => {
-        if (active) setStatus('ready');
-      });
-    const stopListening = onSessionExpired(() => setUser(null));
-    return () => {
-      active = false;
-      stopListening();
-    };
+    return startSession({
+      onWaiting: () => setStatus('waking'),
+      onGiveUp: () => setStatus('unreachable'),
+      onDone: (found) => {
+        setUser(found);
+        setStatus('ready');
+      },
+    });
+  }, [attempt]);
+
+  useEffect(() => onSessionExpired(() => setUser(null)), []);
+
+  // The Try again button
+  const retry = useCallback(() => {
+    setStatus('waking');
+    setAttempt((count) => count + 1);
   }, []);
 
   // remember = "Stay signed in on this device" was ticked (the session then lasts 30 days)
@@ -101,8 +105,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden }),
-    [user, status, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden]
+    () => ({ user, status, retry, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden }),
+    [user, status, retry, login, signup, logout, clearSession, applySession, reloadUser, updateProfile, setOnboardingHidden]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
