@@ -89,9 +89,8 @@ scrolls sideways, and the buttons are easy to tap.
 
 ## 3. At deployment (#15)
 
-- [ ] **Database certificate (finding 7).** The connection is encrypted, but the backend does not check who it talks to
-  (`rejectUnauthorized: false` in `backend/db.js`). Download the certificate from Supabase and turn the check on.
-  The last known-issue test then passes.
+- [x] **Database certificate (finding 7).** The backend checks that it talks to Supabase, with `backend/supabase-ca.crt`.
+  The certificate is valid until April 2031. There are no known-issue tests left.
 - [ ] **One site for the cookie.** Vercel and Render give two different sites. Browsers that block cookies from other
   sites (Safari on iPhone, for example) would then sign people out at every reload. Use one domain for both (such as
   `app.` and `api.`), or let Vercel pass `/api` on to Render. Check it on a real iPhone.

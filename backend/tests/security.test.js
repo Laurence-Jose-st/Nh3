@@ -1,6 +1,7 @@
 // Who may call what, tokens, headers, rate limits and connection settings
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
+const { X509Certificate } = require('node:crypto');
 const fs = require('fs');
 const path = require('path');
 const jwt = require('jsonwebtoken');
@@ -210,8 +211,14 @@ test('the backend subscribes to the device topics, and the example broker addres
   assert.notEqual(options.rejectUnauthorized, false);
 });
 
-test('the database certificate is checked', { todo: 'finding 7' }, () => {
-  assert.notEqual(app.poolOptions().ssl.rejectUnauthorized, false);
+test('the database certificate is checked, with the certificate of Supabase', () => {
+  const { ssl } = app.poolOptions();
+  assert.equal(ssl.rejectUnauthorized, true);
+  assert.equal(ssl.checkServerIdentity, undefined); // so the name of the server is checked too
+  const certificate = new X509Certificate(ssl.ca);
+  assert.equal(certificate.ca, true);
+  assert.match(certificate.subject, /O=Supabase Inc/);
+  assert.doesNotMatch(ssl.ca, /PRIVATE KEY/);
 });
 
 test('.env.example has no value for any password or secret', () => {
