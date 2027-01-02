@@ -1,6 +1,8 @@
 // API helper. The access token lives only in this module's memory (never localStorage).
 // The refresh token is an HttpOnly cookie that the browser sends automatically.
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+// The built website asks its own address (/api/...), and Vercel passes that on to the backend (see vercel.json).
+// That keeps the cookie on one site. With npm run dev, the backend on this computer answers.
+const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3000' : '');
 
 let accessToken = null;
 let refreshPromise = null; // shared so only one refresh runs at a time
