@@ -107,7 +107,7 @@ scrolls sideways, and the buttons are easy to tap.
   as late and raise **no alerts**. The backend log then says "sends only late readings".
 - [ ] The device sends its values as numbers, without quotes: `"temp": 28.1`, not `"temp": "28.1"`. Other values are not
   saved, and the backend log then says "is not a number".
-- [ ] When the backend is asleep or down, opening the site says so, instead of showing the sign-in page.
+- [x] When the backend is asleep or down, opening the site says so, instead of showing the sign-in page.
 - [ ] Repeat "Real emails" and "Stay signed in" from part 2 on the real address.
 
 ## Decided to leave as it is
