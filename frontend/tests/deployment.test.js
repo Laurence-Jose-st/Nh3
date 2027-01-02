@@ -29,6 +29,18 @@ test.each([
   expect(sentTo(address)).toBe(destination);
 });
 
+test('Vercel adds the secret to /api requests, from its settings, and then goes on to the rules above', () => {
+  expect(settings.routes).toHaveLength(1);
+  const [route] = settings.routes;
+  expect(route.continue).toBe(true);
+  expect(route.dest).toBeUndefined();
+  expect('/api/auth/login').toMatch(new RegExp(`^${route.src}$`));
+  expect('/privacy').not.toMatch(new RegExp(`^${route.src}$`));
+  expect(route.transforms).toEqual([
+    { type: 'request.headers', op: 'set', target: { key: 'x-proxy-secret' }, args: '$PROXY_SECRET', env: ['PROXY_SECRET'] },
+  ]);
+});
+
 // Loads lib/api.js with these settings, and returns the address that it asks
 async function askedAddress({ dev, url }) {
   vi.stubEnv('DEV', dev);

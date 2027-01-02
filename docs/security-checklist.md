@@ -25,7 +25,7 @@ Frontend 75 tests, all passed. `npm audit --omit=dev` found 0 vulnerabilities in
 | Welcome tour | `tour`, `account` |
 | Devices, history, export, a new owner | `devices`, `new-owner` |
 | Limits and alerts | `alerts`, `new-owner` |
-| Admin-only routes, request limits, secrets, forged tokens | `security`, `production`, `seed-admin` |
+| Admin-only routes, request limits, secrets, forged tokens | `security`, `production`, `visitor-address`, `seed-admin` |
 
 The tests use a pretend database, broker and Gmail. That is why part 2 checks the real ones.
 
@@ -94,7 +94,8 @@ scrolls sideways, and the buttons are easy to tap.
 - [ ] **One site for the cookie.** Vercel passes `/api` on to Render (`frontend/vercel.json`), so the browser sees one site.
   Otherwise Safari on iPhone, for example, would sign people out at every reload. Check it on a real iPhone.
 - [ ] Render has `NODE_ENV=production`, a **new** `JWT_SECRET`, `APP_URL` and `FRONTEND_ORIGIN` with the real address, and
-  the `GMAIL_*` values. Vercel needs no variables.
+  the `GMAIL_*` values. Vercel has only `PROXY_SECRET`, with the same value as
+  in Render. `PROXY_CHECK` is removed again.
 - [ ] The Google app is published, or another sending service is used, so that emails do not stop after 7 days.
 - [ ] The request limits count each visitor separately: after 20 wrong passwords on one network, another network can
   still sign in.

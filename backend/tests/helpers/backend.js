@@ -35,7 +35,7 @@ const TEST_ENV = {
 const OPTIONAL_ENV = [
   'MQTT_CA_PATH', 'DATABASE_SSL', 'JWT_ISSUER', 'JWT_AUDIENCE', 'ACCESS_TOKEN_TTL', 'REFRESH_TOKEN_DAYS',
   'SESSION_TOKEN_HOURS', 'COOKIE_SAMESITE', 'ONLINE_WINDOW_SECONDS', 'OFFLINE_GRACE_SECONDS', 'EXPECTED_SENSORS',
-  'EXPORT_MAX_ROWS', 'ADMIN_EMAIL', 'ADMIN_PASSWORD',
+  'EXPORT_MAX_ROWS', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'TRUST_PROXY_HOPS', 'PROXY_SECRET', 'PROXY_CHECK',
 ];
 
 function setEnv(overrides) {
@@ -159,8 +159,9 @@ async function startBackend({ env = {} } = {}) {
     const timer = setTimeout(() => reject(new Error(`The backend did not start:\n${logs.join('\n')}`)), 20000);
     http.createServer = (app, ...rest) => {
       const server = createServer(app, ...rest);
-      // Lets each test client have its own address (X-Forwarded-For), so rate limits do not mix between tests
-      app.set('trust proxy', 1);
+      // Lets each test client have its own address (X-Forwarded-For), so rate limits do not mix between tests.
+      // With NODE_ENV=production the backend's own setting is tested.
+      if (process.env.NODE_ENV !== 'production') app.set('trust proxy', 1);
       server.once('listening', () => (clearTimeout(timer), resolve(server)));
       return server;
     };

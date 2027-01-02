@@ -27,6 +27,10 @@ test('the database address cannot turn the certificate check off', () => {
   assert.equal(used.application_name, 'amonha'); // the rest of the address still counts
 });
 
+test('the address check is closed unless PROXY_CHECK is true', async () => {
+  assert.equal((await app.client().get('/api/proxy-check')).status, 404);
+});
+
 test('email links are never printed on the real server', async () => {
   await app.client().post('/api/auth/signup', { email: 'prod@example.com', password: PASSWORD });
   assert.doesNotMatch(app.logs.join('\n'), /token=/);
