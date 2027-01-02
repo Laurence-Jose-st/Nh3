@@ -10,6 +10,7 @@ import ChangePassword from './pages/ChangePassword';
 import Profile from './pages/Profile';
 import ProfileSetup from './pages/ProfileSetup';
 import Dashboard from './pages/Dashboard';
+import Privacy from './pages/Privacy';
 import AddDevice from './pages/AddDevice';
 import History from './pages/History';
 import Alerts from './pages/Alerts';
@@ -35,6 +36,8 @@ export default function App() {
       {/* New users go straight to device setup after signing up */}
       <Route path="/signup" element={<GuestRoute redirectTo="/add-device"><SignUp /></GuestRoute>} />
       <Route path="/forgot-password" element={<GuestRoute><ForgotPassword /></GuestRoute>} />
+      {/* Open to everyone, signed in or not */}
+      <Route path="/privacy" element={<Privacy />} />
       {/* The links in emails open these two. They work whether or not the person is signed in here. */}
       <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/reset-password" element={<ResetPassword />} />

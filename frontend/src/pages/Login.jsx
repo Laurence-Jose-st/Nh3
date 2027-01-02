@@ -57,6 +57,7 @@ export default function Login() {
 
   return (
     <AuthLayout
+      privacyLink
       title="Sign in"
       subtitle="Access your readings, alerts and connected devices."
       footer={
