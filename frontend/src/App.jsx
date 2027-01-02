@@ -30,8 +30,8 @@ export default function App() {
   return (
     <TourProvider>
     <Routes>
-      {/* Visitors see the landing page; a signed-in user is sent on to the Dashboard */}
-      <Route path="/" element={<GuestRoute><Landing /></GuestRoute>} />
+      {/* The landing page opens at once; a signed-in user is sent on to the Dashboard when the server has answered */}
+      <Route path="/" element={<GuestRoute atOnce><Landing /></GuestRoute>} />
       <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
       {/* New users go straight to device setup after signing up */}
       <Route path="/signup" element={<GuestRoute redirectTo="/add-device"><SignUp /></GuestRoute>} />

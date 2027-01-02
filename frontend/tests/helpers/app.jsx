@@ -84,16 +84,20 @@ export async function openApp(path, fields, changes = {}, { strict = false } = {
     'GET /api/admin/devices': () => [200, []],
     ...changes,
   };
-  vi.stubGlobal('fetch', async (url, { method = 'GET', body, headers = {} } = {}) => {
+  vi.stubGlobal('fetch', async (url, { method = 'GET', body, headers = {}, signal } = {}) => {
     const { pathname, searchParams } = new URL(url);
     const key = `${method} ${pathname}`;
     calls.push({ key, body: body && JSON.parse(body), query: Object.fromEntries(searchParams) });
     if (!replies[key]) throw new Error(`The pretend backend has no reply for ${key}`);
-    const [status, data] = await replies[key](
+    const reply = replies[key](
       calls.at(-1).body,
       Boolean(headers.Authorization),
       (headers.Authorization || '').replace('Bearer ', '')
     );
+    const stopped = new Promise((resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+    const result = await Promise.race([reply, stopped]);
+    if (result instanceof Response) return result; // for a reply that is not JSON
+    const [status, data] = result;
     return Response.json(data, { status });
   });
 

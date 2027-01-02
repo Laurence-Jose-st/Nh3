@@ -1,9 +1,12 @@
 import { Navigate, useLocation } from 'react-router-dom';
+import ServerWaking from '../components/ServerWaking';
 import { PageSkeleton } from '../components/Skeleton';
 import { useAuth } from './useAuth';
 
+// Until we know who is signed in. Never the sign-in page: the person may well be signed in.
 function LoadingScreen() {
-  return <PageSkeleton />;
+  const { status } = useAuth();
+  return status === 'loading' ? <PageSkeleton /> : <ServerWaking />;
 }
 
 // Pages that need a logged-in user
@@ -11,7 +14,7 @@ export function RequireAuth({ children }) {
   const { user, status } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') return <LoadingScreen />;
+  if (status !== 'ready') return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   // The seeded admin must choose a new password before using the site
   if (user.mustChangePassword && location.pathname !== '/change-password') {
@@ -37,11 +40,12 @@ export function RequireAdmin({ children }) {
 
 // Login and sign up pages: logged-in users are sent on to the app.
 // redirectTo is where they go when they did not arrive from another page.
-export function GuestRoute({ children, redirectTo = '/dashboard' }) {
+// atOnce = show the page before we know who is signed in, so it also opens while the server is asleep.
+export function GuestRoute({ children, redirectTo = '/dashboard', atOnce = false }) {
   const { user, status } = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') return <LoadingScreen />;
+  if (status !== 'ready') return atOnce ? children : <LoadingScreen />;
   if (user) {
     const target = (location.state && location.state.from && location.state.from.pathname) || redirectTo;
     return <Navigate to={target} replace />;
