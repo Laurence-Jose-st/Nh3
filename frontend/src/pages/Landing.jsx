@@ -194,7 +194,7 @@ export default function Landing() {
         <div className={`${WRAP} py-6`}>
           <div className="flex items-center justify-between gap-4">
             <LogoMark className="h-[52px] w-auto shrink-0" />
-            <nav aria-label="Footer" className="flex items-center gap-2 sm:gap-4">
+            <nav aria-label="Footer" className="flex flex-wrap items-center justify-end gap-x-2 sm:gap-x-4">
               <a href="#top" className={NAV_LINK}>
                 Home
               </a>
@@ -203,6 +203,9 @@ export default function Landing() {
               </a>
               <Link to="/login" className={NAV_LINK}>
                 Sign in
+              </Link>
+              <Link to="/privacy" className={NAV_LINK}>
+                Privacy
               </Link>
             </nav>
           </div>

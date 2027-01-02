@@ -1,6 +1,7 @@
 // Opens the real website (router, page guards, sign-in state, pages) with a pretend backend.
 // Nothing leaves this computer: fetch() is replaced, and an address that is not listed below fails the test.
 import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react';
+import { Fragment, StrictMode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import App from '../../src/App';
@@ -37,7 +38,9 @@ export const click = (role, name) => fireEvent.click(screen.getByRole(role, { na
 // changes = replies that differ from the ones below; each gets (body, signedIn, access token).
 // Returns { visited, path(), calls, sent(key) }: the addresses the app went through, the current one, and the API
 // calls (all of them, or the bodies sent to one address).
-export async function openApp(path, fields, changes = {}) {
+// strict = as in development (main.jsx), where React starts every effect twice.
+export async function openApp(path, fields, changes = {}, { strict = false } = {}) {
+  const Mode = strict ? StrictMode : Fragment;
   let user = fields && { ...USER, ...fields };
   const calls = [];
   const replies = {
@@ -104,12 +107,14 @@ export async function openApp(path, fields, changes = {}) {
   }
   await act(async () => {
     render(
-      <MemoryRouter initialEntries={[path]}>
-        <AuthProvider>
-          <Recorder />
-          <App />
-        </AuthProvider>
-      </MemoryRouter>
+      <Mode>
+        <MemoryRouter initialEntries={[path]}>
+          <AuthProvider>
+            <Recorder />
+            <App />
+          </AuthProvider>
+        </MemoryRouter>
+      </Mode>
     );
   });
   const sent = (key) => calls.filter((call) => call.key === key).map((call) => call.body);

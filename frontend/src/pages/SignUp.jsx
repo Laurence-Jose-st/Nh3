@@ -65,6 +65,7 @@ export default function SignUp() {
 
   return (
     <AuthLayout
+      privacyLink
       title="Create an Account"
       subtitle="Set up your account to monitor devices and receive sensor alerts."
       footer={
