@@ -29,6 +29,12 @@ if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 // Security headers (including Strict-Transport-Security, which browsers apply over HTTPS only).
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
+// Replies hold private data: neither the browser nor a server in between (Vercel) may keep a copy.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // Only your website may call the API with cookies. FRONTEND_ORIGIN can list several, separated by commas.
 const allowedOrigins = (process.env.FRONTEND_ORIGIN || 'http://localhost:5173')
   .split(',')
@@ -193,11 +199,34 @@ db.testConnection()
   });
 
 // ---------- Shut down cleanly ----------
-process.on('SIGINT', () => {
-  console.log('Shutting down...');
-  client.end(false, async () => {
+// Ctrl+C sends SIGINT. Render sends SIGTERM when a new version is ready, and ends the process 30 seconds later.
+const STOP_WITHIN_MS = 20 * 1000;
+let stopping = false;
+
+async function shutDown(signal) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`Shutting down (${signal})...`);
+  setTimeout(() => {
+    console.error('Some work did not finish in time. Stopping anyway.');
+    process.exit(1);
+  }, STOP_WITHIN_MS).unref();
+
+  try {
+    // No new messages and no new requests. Then finish what has started, and close the database last.
+    await Promise.all([
+      new Promise((resolve) => client.end(false, resolve)),
+      new Promise((resolve) => (server ? server.close(resolve) : resolve())),
+    ]);
+    await Promise.all(queues.values());
+    await auth.finishWork();
     await db.close();
-    if (server) server.close(() => process.exit(0));
-    else process.exit(0);
-  });
-});
+    console.log('Stopped');
+    process.exit(0);
+  } catch (err) {
+    console.error('Shutting down failed:', err.message);
+    process.exit(1);
+  }
+}
+process.on('SIGTERM', shutDown);
+process.on('SIGINT', shutDown);
